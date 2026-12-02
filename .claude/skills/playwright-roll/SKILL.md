@@ -13,6 +13,10 @@ A roll moves `scripts/DRIVER_VERSION` to a newer commit and ports everything tha
 
 **The port is line by line.** The Java client is a line-by-line translation of the JS client, and a roll keeps it that way. You do not design anything. You take the upstream diff of a file and make the same change at the same place in the Java file, with the patterns of `playwright/src/main/AGENTS.md`. When a hunk does not translate with those patterns, stop and report the hunk. Do not invent a different implementation.
 
+**The generator is part of the roll.** A roll may need a change to `scripts/generate_java_api.mts`, the generator of the public API. When the upstream docs describe a Java API that the generator does not produce, update the generator to support it, and go on with the roll. This is not a reason to stop. See *When the generator needs a change*.
+
+**A blocked hunk does not block the rest.** When you stop on a hunk, port every hunk and test that does not depend on it, and report the blocked hunk in the PR.
+
 ## 1. Roll
 
 ```bash
@@ -30,7 +34,7 @@ old=$(git show HEAD:scripts/DRIVER_VERSION)
 new=$(cat scripts/DRIVER_VERSION)
 ```
 
-The script does not compile the client. If it stops in the API generator, see *When the generator fails*.
+The script does not compile the client. If it stops in the API generator, or the generated API lacks something that the upstream docs describe, see *When the generator needs a change*.
 
 ## 2. Compile
 
@@ -142,7 +146,7 @@ The PR contains:
 - the generated interfaces and protocol types from `roll_driver.sh`;
 - the ported hunks in `impl/`;
 - the ported tests, the registry copy and `upstream_base.txt`;
-- changes to the generator, if step 1 needed them.
+- changes to the generator, if the roll needed them.
 
 Title: `chore(driver): roll to <version> (<first 10 characters of $new>)`. `<version>` is the version that the driver reports. Read it from the source, not from npm:
 
@@ -158,15 +162,22 @@ git -C .upstream log "$old..$new" --oneline --reverse -- \
   packages/playwright/src/matchers/matchers.ts packages/protocol/spec
 ```
 
-## When the generator fails
+## When the generator needs a change
 
-`roll_driver.sh` stops when `scripts/generate_java_api.mts` fails on a new type. Fix the generator, then run the rest of the script by hand and go on with step 2:
+There are two cases:
+
+- **The generator fails.** `roll_driver.sh` stops when `scripts/generate_java_api.mts` fails on a new type.
+- **The generator passes, but the API is incomplete.** The upstream docs describe a Java API that the generated files do not have, and a hunk of the client needs it. The sign is a name in the Java docs or in the upstream Java codegen (`packages/isomorphic/codegen/java.ts`) that no generated file defines. For example, the docs of the `viewport` option said to use `ViewportSize.MAXIMIZED`, while the type of the option was still `<[null]|[Object]>`, so the generated `ViewportSize` had no such constant.
+
+In both cases fix the generator, do not edit the generated file. Take the shape of the new API from the upstream docs and the Java codegen, and keep the existing public API source and binary compatible. Then run the rest of the script by hand and go on with step 2:
 
 ```bash
 ./scripts/generate_api.sh
 ./scripts/update_readme.sh
 mvn -B clean install -D skipTests --no-transfer-progress -pl driver,driver-bundle
 ```
+
+Describe the generator change in the roll PR.
 
 The generator has hardcoded lists that control which imports are added to each generated file. When new classes appear in the API, add them to the relevant lists in `INTERFACE_IMPORTS`:
 
