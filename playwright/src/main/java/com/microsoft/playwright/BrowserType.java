@@ -144,6 +144,8 @@ public interface BrowserType {
      * <li> {@code x-playwright-extension-tab-group-color} - the color of the tab group: {@code green}, {@code blue}, {@code
      * purple}, {@code orange}, {@code pink}, {@code cyan}, {@code yellow} or {@code red}.</li>
      * <li> {@code x-playwright-extension-background} - pass {@code true} to keep the tabs from becoming active.</li>
+     * <li> {@code x-playwright-extension-close-tabs-on-disconnect} - pass {@code true} to close the tabs of the connection when the
+     * client disconnects. This includes the tabs that the user picked for the connection.</li>
      * </ul>
      */
     public @Nullable Map<String, String> headers;
@@ -194,6 +196,8 @@ public interface BrowserType {
      * <li> {@code x-playwright-extension-tab-group-color} - the color of the tab group: {@code green}, {@code blue}, {@code
      * purple}, {@code orange}, {@code pink}, {@code cyan}, {@code yellow} or {@code red}.</li>
      * <li> {@code x-playwright-extension-background} - pass {@code true} to keep the tabs from becoming active.</li>
+     * <li> {@code x-playwright-extension-close-tabs-on-disconnect} - pass {@code true} to close the tabs of the connection when the
+     * client disconnects. This includes the tabs that the user picked for the connection.</li>
      * </ul>
      */
     public ConnectOverCDPOptions setHeaders(Map<String, String> headers) {
@@ -805,10 +809,14 @@ public interface BrowserType {
     /**
      * Emulates consistent viewport for each page. Defaults to an 1280x720 viewport. Use {@code null} to disable the consistent
      * viewport emulation. Learn more about <a href="https://playwright.dev/java/docs/emulation#viewport">viewport
-     * emulation</a>.
+     * emulation</a>. Use {@code ViewportSize.MAXIMIZED} to disable viewport emulation and maximize native browser windows. 
+     * This is only supported in headed mode and does not enter fullscreen mode or trigger the web Fullscreen API.
      *
-     * <p> <strong>NOTE:</strong> The {@code null} value opts out from the default presets, makes viewport depend on the host window size defined by the
-     * operating system. It makes the execution of the tests non-deterministic.
+     * <p> On Linux with X11, native window maximization requires a window manager.  Xvfb alone does not provide one.  Use a fixed
+     * viewport if you need consistent page dimensions without a window manager.
+     *
+     * <p> <strong>NOTE:</strong> The {@code null} and {@code ViewportSize.MAXIMIZED} values opt out from the default presets and make viewport depend on
+     * the host window size defined by the operating system.  It makes the execution of the tests non-deterministic.
      */
     public @Nullable Optional<ViewportSize> viewportSize;
 
@@ -1321,10 +1329,14 @@ public interface BrowserType {
     /**
      * Emulates consistent viewport for each page. Defaults to an 1280x720 viewport. Use {@code null} to disable the consistent
      * viewport emulation. Learn more about <a href="https://playwright.dev/java/docs/emulation#viewport">viewport
-     * emulation</a>.
+     * emulation</a>. Use {@code ViewportSize.MAXIMIZED} to disable viewport emulation and maximize native browser windows. 
+     * This is only supported in headed mode and does not enter fullscreen mode or trigger the web Fullscreen API.
      *
-     * <p> <strong>NOTE:</strong> The {@code null} value opts out from the default presets, makes viewport depend on the host window size defined by the
-     * operating system. It makes the execution of the tests non-deterministic.
+     * <p> On Linux with X11, native window maximization requires a window manager.  Xvfb alone does not provide one.  Use a fixed
+     * viewport if you need consistent page dimensions without a window manager.
+     *
+     * <p> <strong>NOTE:</strong> The {@code null} and {@code ViewportSize.MAXIMIZED} values opt out from the default presets and make viewport depend on
+     * the host window size defined by the operating system.  It makes the execution of the tests non-deterministic.
      */
     public LaunchPersistentContextOptions setViewportSize(int width, int height) {
       return setViewportSize(new ViewportSize(width, height));
@@ -1332,10 +1344,14 @@ public interface BrowserType {
     /**
      * Emulates consistent viewport for each page. Defaults to an 1280x720 viewport. Use {@code null} to disable the consistent
      * viewport emulation. Learn more about <a href="https://playwright.dev/java/docs/emulation#viewport">viewport
-     * emulation</a>.
+     * emulation</a>. Use {@code ViewportSize.MAXIMIZED} to disable viewport emulation and maximize native browser windows. 
+     * This is only supported in headed mode and does not enter fullscreen mode or trigger the web Fullscreen API.
      *
-     * <p> <strong>NOTE:</strong> The {@code null} value opts out from the default presets, makes viewport depend on the host window size defined by the
-     * operating system. It makes the execution of the tests non-deterministic.
+     * <p> On Linux with X11, native window maximization requires a window manager.  Xvfb alone does not provide one.  Use a fixed
+     * viewport if you need consistent page dimensions without a window manager.
+     *
+     * <p> <strong>NOTE:</strong> The {@code null} and {@code ViewportSize.MAXIMIZED} values opt out from the default presets and make viewport depend on
+     * the host window size defined by the operating system.  It makes the execution of the tests non-deterministic.
      */
     public LaunchPersistentContextOptions setViewportSize(@Nullable ViewportSize viewportSize) {
       this.viewportSize = Optional.ofNullable(viewportSize);

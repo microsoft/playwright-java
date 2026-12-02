@@ -39,8 +39,8 @@ public class BrowserTypeLaunchPersistentContextParams {
   public Boolean chromiumSandbox;
   public JsonElement firefoxUserPrefs;
   public Integer cdpPort;
-  public Boolean noDefaultViewport;
   public BrowserTypeLaunchPersistentContextParamsViewport viewport;
+  public String viewportMode;
   public BrowserTypeLaunchPersistentContextParamsScreen screen;
   public Boolean ignoreHTTPSErrors;
   public List<BrowserTypeLaunchPersistentContextParamsClientCertificates> clientCertificates;

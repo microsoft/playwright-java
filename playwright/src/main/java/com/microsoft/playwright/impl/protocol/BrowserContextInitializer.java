@@ -27,8 +27,8 @@ public class BrowserContextInitializer {
   public BrowserContextInitializerOptions options;
 
   public static class BrowserContextInitializerOptions {
-    public Boolean noDefaultViewport;
     public BrowserContextInitializerOptionsViewport viewport;
+    public String viewportMode;
     public BrowserContextInitializerOptionsScreen screen;
     public Boolean ignoreHTTPSErrors;
     public List<BrowserContextInitializerOptionsClientCertificates> clientCertificates;

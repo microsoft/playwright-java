@@ -21,8 +21,8 @@ package com.microsoft.playwright.impl.protocol;
 import java.util.List;
 
 public class BrowserNewContextForReuseParams {
-  public Boolean noDefaultViewport;
   public BrowserNewContextForReuseParamsViewport viewport;
+  public String viewportMode;
   public BrowserNewContextForReuseParamsScreen screen;
   public Boolean ignoreHTTPSErrors;
   public List<BrowserNewContextForReuseParamsClientCertificates> clientCertificates;
