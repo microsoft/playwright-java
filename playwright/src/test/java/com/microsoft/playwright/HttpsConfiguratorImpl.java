@@ -29,13 +29,13 @@ import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.List;
 
-class HttpsConfiguratorImpl extends HttpsConfigurator {
+public class HttpsConfiguratorImpl extends HttpsConfigurator {
 
-  static HttpsConfigurator create() {
+  public static HttpsConfigurator create() {
     return new HttpsConfiguratorImpl(createSSLContext());
   }
 
-  HttpsConfiguratorImpl(SSLContext context) {
+  public HttpsConfiguratorImpl(SSLContext context) {
     super(context);
   }
 

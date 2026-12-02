@@ -110,7 +110,7 @@ public class Server implements HttpHandler {
     this.resourceProvider = resourceProvider;
   }
 
-  static class Request {
+  public static class Request {
     public final String url;
     public final String method;
     // TODO: make a copy to ensure thread safety?
