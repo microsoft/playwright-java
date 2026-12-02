@@ -18,7 +18,7 @@ package com.microsoft.playwright.tests.javaonly;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
+import com.microsoft.playwright.fixtures.Env;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -29,6 +29,7 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -52,10 +53,25 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class TestOptionsToProtocol {
-  private static final Path IMPL_SOURCES = Paths.get("src/main/java/com/microsoft/playwright/impl");
+  private static final Path IMPL_SOURCES = Env.srcTestDir().resolveSibling("main/java/com/microsoft/playwright/impl");
   private static final String API_PACKAGE = "com.microsoft.playwright.";
   private static final String PROTOCOL_PACKAGE = "com.microsoft.playwright.impl.protocol.";
-  private static final Pattern CALL = Pattern.compile("toProtocol\\((?:(?:this|owner), )?([\\w.]+), ([\\w.]+)\\.class\\)");
+  private static final Pattern ANY_CALL = Pattern.compile("toProtocol\\([^;]*?\\.class\\)");
+  private static final Pattern CALL = Pattern.compile("toProtocol\\(\\s*(?:\\w+,\\s*)?([\\w.]+),\\s*([\\w.]+)\\.class\\)");
+  private static final Gson GSON;
+  private static final Method TO_PROTOCOL;
+
+  static {
+    try {
+      Method gson = Class.forName("com.microsoft.playwright.impl.Serialization").getDeclaredMethod("gson");
+      gson.setAccessible(true);
+      GSON = (Gson) gson.invoke(null);
+      TO_PROTOCOL = Class.forName("com.microsoft.playwright.impl.Utils").getDeclaredMethod("toProtocol", Object.class, Class.class);
+      TO_PROTOCOL.setAccessible(true);
+    } catch (ReflectiveOperationException e) {
+      throw new ExceptionInInitializerError(e);
+    }
+  }
 
   private static final Set<String> NEVER_IN_PARAMS = new HashSet<>(Arrays.asList("timeout", "noWaitAfter"));
 
@@ -84,15 +100,13 @@ public class TestOptionsToProtocol {
     final String site;
     final Class<?> options;
     final Class<?> params;
+    final String name;
 
     Pair(String site, Class<?> options, Class<?> params) {
       this.site = site;
       this.options = options;
       this.params = params;
-    }
-
-    String name() {
-      return options.getName().substring(API_PACKAGE.length()).replace('$', '.') + " -> " + params.getSimpleName();
+      this.name = options.getName().substring(API_PACKAGE.length()).replace('$', '.') + " -> " + params.getSimpleName();
     }
   }
 
@@ -109,23 +123,19 @@ public class TestOptionsToProtocol {
     }
     Set<String> seen = new HashSet<>();
     for (Pair pair : pairs) {
-      if (!seen.add(pair.name())) {
+      if (!seen.add(pair.name)) {
         continue;
       }
-      Set<String> handled = HANDLED_BY_CALLER.getOrDefault(pair.name(), Collections.emptySet());
+      Set<String> handled = HANDLED_BY_CALLER.getOrDefault(pair.name, Collections.emptySet());
       for (Field field : pair.options.getFields()) {
-        if (Modifier.isStatic(field.getModifiers())) {
-          continue;
-        }
-        String id = pair.name() + " : " + field.getName();
         String problem = checkField(pair, field);
-        if (handled.contains(field.getName())) {
-          if (problem != null) {
-            unusedExceptions.remove(id);
-          }
+        if (problem == null) {
           continue;
         }
-        if (problem != null) {
+        String id = pair.name + " : " + field.getName();
+        if (handled.contains(field.getName())) {
+          unusedExceptions.remove(id);
+        } else {
           problems.add(id + " " + problem + " (" + pair.site + ")");
         }
       }
@@ -146,16 +156,12 @@ public class TestOptionsToProtocol {
       return inParams ? null : "has no field in the params";
     }
     Object options = instantiate(pair.options);
-    if (Modifier.isFinal(field.getModifiers())) {
-      value = field.get(options);
-    } else {
-      field.set(options, value);
-    }
-    JsonElement expected = gson().toJsonTree(options).getAsJsonObject().get(field.getName());
+    field.set(options, value);
+    JsonElement expected = GSON.toJsonTree(options).getAsJsonObject().get(field.getName());
     JsonElement actual;
     try {
-      Object params = toProtocol(options, pair.params);
-      actual = gson().toJsonTree(params).getAsJsonObject().get(field.getName());
+      Object params = TO_PROTOCOL.invoke(null, options, pair.params);
+      actual = GSON.toJsonTree(params).getAsJsonObject().get(field.getName());
     } catch (InvocationTargetException e) {
       return "fails to convert " + expected + ": " + e.getCause();
     }
@@ -178,15 +184,15 @@ public class TestOptionsToProtocol {
     for (Path file : files) {
       String fileName = file.getFileName().toString();
       String apiName = fileName.replace("Impl.java", "").replace(".java", "");
-      List<String> lines = Files.readAllLines(file);
-      for (int i = 0; i < lines.size(); i++) {
-        String line = lines.get(i);
-        if (!line.contains("toProtocol(") || !line.contains(".class)")) {
-          continue;
-        }
+      String text = new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
+      List<String> lines = Arrays.asList(text.split("\n"));
+      Matcher anyCall = ANY_CALL.matcher(text);
+      while (anyCall.find()) {
+        int i = text.substring(0, anyCall.start()).split("\n", -1).length - 1;
+        String line = anyCall.group();
         String site = fileName + ":" + (i + 1);
         Matcher call = CALL.matcher(line);
-        if (!call.find()) {
+        if (!call.matches()) {
           unresolved.add(site + " " + line.trim());
           continue;
         }
@@ -230,7 +236,7 @@ public class TestOptionsToProtocol {
 
   private static Class<?> resolveApiClass(String typeName, String apiName) {
     String nested = typeName.replace('.', '$');
-    for (String candidate : new String[] {nested, apiName + "$" + nested, "options." + nested, "assertions." + nested}) {
+    for (String candidate : new String[] {nested, apiName + "$" + nested, "options." + nested}) {
       Class<?> result = findClass(API_PACKAGE + candidate);
       if (result != null) {
         return result;
@@ -295,9 +301,6 @@ public class TestOptionsToProtocol {
     if (cls.getName().startsWith(API_PACKAGE + "options.") && !cls.isInterface() && !Modifier.isAbstract(cls.getModifiers())) {
       Object value = instantiate(cls);
       for (Field field : cls.getFields()) {
-        if (Modifier.isStatic(field.getModifiers()) || Modifier.isFinal(field.getModifiers())) {
-          continue;
-        }
         Object fieldValue = sample(field.getGenericType());
         if (fieldValue != null) {
           field.set(value, fieldValue);
@@ -316,17 +319,5 @@ public class TestOptionsToProtocol {
       arguments[i] = sample(types[i]);
     }
     return constructor.newInstance(arguments);
-  }
-
-  private static Gson gson() throws Exception {
-    Method method = Class.forName("com.microsoft.playwright.impl.Serialization").getDeclaredMethod("gson");
-    method.setAccessible(true);
-    return (Gson) method.invoke(null);
-  }
-
-  private static Object toProtocol(Object options, Class<?> paramsClass) throws Exception {
-    Method method = Class.forName("com.microsoft.playwright.impl.Utils").getDeclaredMethod("toProtocol", Object.class, Class.class);
-    method.setAccessible(true);
-    return method.invoke(null, options, paramsClass);
   }
 }
