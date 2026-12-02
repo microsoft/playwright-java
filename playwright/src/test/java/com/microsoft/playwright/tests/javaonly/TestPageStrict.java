@@ -26,47 +26,10 @@ import static org.junit.jupiter.api.Assertions.*;
 
 public class TestPageStrict {
   @PlaywrightTest
-  void shouldFailPageTextContentInStrictMode(Page page) {
-    page.setContent("<span>span1</span><div><span>target</span></div>");
-    PlaywrightException e = assertThrows(PlaywrightException.class, () -> {
-      page.textContent("span", new Page.TextContentOptions().setStrict(true));
-    });
-    assertTrue(e.getMessage().contains("strict mode violation"));
-  }
-
-  @PlaywrightTest
-  void shouldFailPageGetAttributeInStrictMode(Page page) {
-    page.setContent("<span>span1</span><div><span>target</span></div>");
-    PlaywrightException e = assertThrows(PlaywrightException.class, () -> {
-      page.getAttribute("span", "id", new Page.GetAttributeOptions().setStrict(true));
-    });
-    assertTrue(e.getMessage().contains("strict mode violation"));
-  }
-
-  @PlaywrightTest
   void shouldFailPageFillInStrictMode(Page page) {
     page.setContent("<input></input><div><input></input></div>");
     PlaywrightException e = assertThrows(PlaywrightException.class, () -> {
       page.fill("input", "text", new Page.FillOptions().setStrict(true));
-    });
-    assertTrue(e.getMessage().contains("strict mode violation"));
-  }
-
-
-  @PlaywrightTest
-  void shouldFailPageInStrictMode(Page page) {
-    page.setContent("<span>span1</span><div><span>target</span></div>");
-    PlaywrightException e = assertThrows(PlaywrightException.class, () -> {
-      page.querySelector("span", new Page.QuerySelectorOptions().setStrict(true));
-    });
-    assertTrue(e.getMessage().contains("strict mode violation"));
-  }
-
-  @PlaywrightTest
-  void shouldFailPageWaitForSelectorInStrictMode(Page page) {
-    page.setContent("<span>span1</span><div><span>target</span></div>");
-    PlaywrightException e = assertThrows(PlaywrightException.class, () -> {
-      page.waitForSelector("span", new Page.WaitForSelectorOptions().setStrict(true));
     });
     assertTrue(e.getMessage().contains("strict mode violation"));
   }

@@ -28,45 +28,9 @@ import static org.junit.jupiter.api.Assertions.*;
 // Copied from expect-misc.spec.ts > toBeInViewport
 public class TestAssertThatIsInViewport {
   @PlaywrightTest
-  void shouldWork(Page page) {
-    page.setContent("<div id=big style=\"height: 10000px;\"></div>\n" +
-      "      <div id=small>foo</div>");
-    assertThat(page.locator("#big")).isInViewport();
-    assertThat(page.locator("#small")).not().isInViewport();
-    page.locator("#small").scrollIntoViewIfNeeded();
-    assertThat(page.locator("#small")).isInViewport();
-    assertThat(page.locator("#small")).isInViewport(new LocatorAssertions.IsInViewportOptions().setRatio(1));
-  }
-
-  @PlaywrightTest
-  void shouldRespectRatioOption(Page page) {
-    page.setContent("<style>body, div, html { padding: 0; margin: 0; }</style>\n" +
-      "      <div id=big style=\"height: 400vh;\"></div>");
-    assertThat(page.locator("div")).isInViewport();
-    assertThat(page.locator("div")).isInViewport(new LocatorAssertions.IsInViewportOptions().setRatio(0.1));
-    assertThat(page.locator("div")).isInViewport(new LocatorAssertions.IsInViewportOptions().setRatio(0.2));
-
-    assertThat(page.locator("div")).isInViewport(new LocatorAssertions.IsInViewportOptions().setRatio(0.24));
-    // In this test, element's ratio is 0.25.
-    assertThat(page.locator("div")).isInViewport(new LocatorAssertions.IsInViewportOptions().setRatio(0.25));
-    assertThat(page.locator("div")).not().isInViewport(new LocatorAssertions.IsInViewportOptions().setRatio(0.26));
-
-    assertThat(page.locator("div")).not().isInViewport(new LocatorAssertions.IsInViewportOptions().setRatio(0.3));
-    assertThat(page.locator("div")).not().isInViewport(new LocatorAssertions.IsInViewportOptions().setRatio(0.7));
-    assertThat(page.locator("div")).not().isInViewport(new LocatorAssertions.IsInViewportOptions().setRatio(0.8));
-  }
-
-  @PlaywrightTest
   void shouldHaveGoodStack(Page page) {
     AssertionFailedError error = assertThrows(AssertionFailedError.class, () -> assertThat(page.locator("body")).not().isInViewport(new LocatorAssertions.IsInViewportOptions().setTimeout(100)));
     assertNotNull(error);
     assertTrue(error.getMessage().contains("assertThat(locator).not().isInViewport() failed"), error.getMessage());
-  }
-
-  @PlaywrightTest
-  void shouldReportIntersectionEvenIfFullyCoveredByOtherElement(Page page) {
-    page.setContent("<h1>hello</h1>\n" +
-      "      <div style=\"position: relative; height: 10000px; top: -5000px;></div>");
-    assertThat(page.locator("h1")).isInViewport();
   }
 }

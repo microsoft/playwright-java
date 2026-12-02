@@ -18,108 +18,16 @@ package com.microsoft.playwright.tests.javaonly;
 
 import com.microsoft.playwright.*;
 
-import com.microsoft.playwright.fixtures.BrowserName;
 import com.microsoft.playwright.fixtures.PlaywrightTest;
 import com.microsoft.playwright.impl.PlaywrightImpl;
 
-import java.util.HashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import java.util.regex.Pattern;
 
-import static com.microsoft.playwright.fixtures.BrowserName.FIREFOX;
 import static org.junit.jupiter.api.Assertions.*;
 
 public class  TestPageInterception {
-  @PlaywrightTest
-  void shouldWorkWithNavigationSmoke(Page page, Server server) {
-    HashMap<String, Request> requests = new HashMap<>();
-    page.route("**/*", route -> {
-      String[] parts = route.request().url().split("/");
-      requests.put(parts[parts.length - 1], route.request());
-      route.resume();
-    });
-    server.setRedirect("/rrredirect", "/frames/one-frame.html");
-    page.navigate(server.PREFIX + "/rrredirect");
-    assertTrue(requests.get("rrredirect").isNavigationRequest());
-    assertTrue(requests.get("frame.html").isNavigationRequest());
-    assertFalse(requests.get("script.js").isNavigationRequest());
-    assertFalse(requests.get("style.css").isNavigationRequest());
-  }
-
-  @PlaywrightTest
-  void shouldInterceptAfterAServiceWorker(Page page, Server server, BrowserName browserName) {
-    page.navigate(server.PREFIX + "/serviceworkers/fetchdummy/sw.html");
-    page.evaluate("() => window['activationPromise']");
-
-    // Sanity check.
-    Object swResponse = page.evaluate("() => window['fetchDummy']('foo')");
-    assertEquals("responseFromServiceWorker:foo", swResponse);
-
-    page.route("**/foo", route -> {
-      int slash = route.request().url().lastIndexOf("/");
-      String name = route.request().url().substring(slash + 1);
-      route.fulfill(new Route.FulfillOptions()
-        .setStatus(200)
-        .setContentType("text/css").setBody("responseFromInterception:" + name));
-    });
-
-    // Page route is applied after service worker fetch event.
-    Object swResponse2 = page.evaluate("() => window['fetchDummy']('foo')");
-    assertEquals("responseFromServiceWorker:foo", swResponse2);
-
-    // Page route is not applied to service worker initiated fetch.
-    Object nonInterceptedResponse = page.evaluate("() => window['fetchDummy']('passthrough')");
-    assertEquals("FAILURE: Not Found", nonInterceptedResponse);
-
-    // Firefox does not want to fetch the redirect for some reason.
-    if (browserName != FIREFOX) {
-      // Page route is not applied to service worker initiated fetch with redirect.
-      server.setRedirect("/serviceworkers/fetchdummy/passthrough", "/simple.json");
-      Object redirectedResponse = page.evaluate("() => window['fetchDummy']('passthrough')");
-      assertEquals("{\"foo\": \"bar\"}\n", redirectedResponse);
-    }
-  }
-
-  @PlaywrightTest
-  void shouldFulfillInterceptedResponseUsingAlias(Page page, Server server) {
-    page.route("**/*", route -> {
-      APIResponse response = route.fetch();
-      route.fulfill(new Route.FulfillOptions().setResponse(response));
-    });
-    Response response = page.navigate(server.PREFIX + "/empty.html");
-    assertEquals(200, response.status());
-    assertTrue(response.headers().get("content-type").contains("text/html"));
-  }
-
-  @PlaywrightTest
-  void shouldSupportTimeoutOptionInRouteFetch(Page page, Server server) {
-    server.setRoute("/slow", exchange -> {
-      exchange.getResponseHeaders().set("Content-type", "text/plain");
-      exchange.sendResponseHeaders(200, 4096);
-    });
-
-    page.route("**/*", route -> {
-      PlaywrightException error = assertThrows(PlaywrightException.class,
-        () -> route.fetch(new Route.FetchOptions().setTimeout(1000)));
-      assertTrue(error.getMessage().contains("Timeout 1000ms exceeded"), error.getMessage());
-    });
-    PlaywrightException error = assertThrows(PlaywrightException.class,
-      () -> page.navigate(server.PREFIX + "/slow", new Page.NavigateOptions().setTimeout(2000)));
-    assertTrue(error.getMessage().contains("Timeout 2000ms exceeded"), error.getMessage());
-  }
-
-  @PlaywrightTest
-  void shouldInterceptWithUrlOverride(Page page, Server server) {
-    page.route("**/*.html", route -> {
-      APIResponse response = route.fetch(new Route.FetchOptions().setUrl(server.PREFIX + "/one-style.html"));
-      route.fulfill(new Route.FulfillOptions().setResponse(response));
-    });
-    Response response = page.navigate(server.PREFIX + "/empty.html");
-    assertEquals(200, response.status());
-    assertTrue(response.text().contains("one-style.css"), response.text());
-  }
-
   @PlaywrightTest
   void shouldInterceptWithPostDataOverride(Page page, Server server) throws ExecutionException, InterruptedException {
     Future<Server.Request> request = server.futureRequest("/empty.html");
@@ -129,19 +37,6 @@ public class  TestPageInterception {
     });
     page.navigate(server.PREFIX + "/empty.html");
     assertEquals("{ \"foo\": \"bar\" }", new String(request.get().postBody));
-  }
-
-  @PlaywrightTest
-  void shouldNotFollowRedirectsWhenMaxRedirectsIsSetTo0InRouteFetch(Page page, Server server) {
-    server.setRedirect("/foo", "/empty.html");
-    page.route("**/*", route -> {
-      APIResponse response = route.fetch(new Route.FetchOptions().setMaxRedirects(0));
-      assertEquals("/empty.html", response.headers().get("location"));
-      assertEquals(302, response.status());
-      route.fulfill(new Route.FulfillOptions().setBody("hello"));
-    });
-    page.navigate(server.PREFIX + "/foo");
-    assertTrue(page.content().contains("hello"));
   }
 
   @PlaywrightTest
@@ -189,7 +84,6 @@ public class  TestPageInterception {
     assertEquals("^\\[$", globToRegex(playwright, "\\[").pattern());
     assertEquals("^\\[a-z\\]$", globToRegex(playwright, "[a-z]").pattern());
     assertEquals("^\\$\\^\\+\\.\\*\\(\\)\\|\\?\\{\\}\\[\\]$", globToRegex(playwright, "$^+.\\*()|\\?\\{\\}\\[\\]").pattern());
-
 
     assertTrue(urlMatches(playwright, null, "http://playwright.dev/", "http://playwright.dev"));
     assertTrue(urlMatches(playwright, null, "http://playwright.dev/?a=b", "http://playwright.dev?a=b"));

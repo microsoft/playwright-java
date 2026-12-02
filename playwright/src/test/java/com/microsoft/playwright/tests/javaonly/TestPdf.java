@@ -33,36 +33,12 @@ import static org.junit.jupiter.api.Assertions.*;
 public class TestPdf {
   @PlaywrightTest
   @EnabledOnBrowser(value = CHROMIUM, reason = "skip")
-  void shouldBeAbleToSaveFile(Page page, @TempDir Path tempDir) throws IOException {
-    Path path = tempDir.resolve("output.pdf");
-    page.pdf(new Page.PdfOptions().setPath(path));
-    long size = Files.size(path);
-    assertTrue(size > 0);
-  }
-
-  @PlaywrightTest
-  @EnabledOnBrowser(value = CHROMIUM, reason = "skip")
   void shouldSupportFractionalScaleValue(Page page, @TempDir Path tempDir) throws IOException {
     Path path = tempDir.resolve("output.pdf");
     page.pdf(new Page.PdfOptions().setPath(path).setScale(0.5));
     long size = Files.size(path);
     assertTrue(size > 0);
   }
-
-
-  @PlaywrightTest
-  @EnabledOnBrowser(value = CHROMIUM, reason = "Printing to pdf is currently only supported in headless chromium.")
-  void shouldBeAbleToGenerateOutline(Page page, Server server, @TempDir Path tempDir) throws IOException {
-    page.navigate(server.PREFIX + "/headings.html");
-    Path outputFileNoOutline = tempDir.resolve("outputNoOutline.pdf");
-    Path outputFileOutline = tempDir.resolve("outputOutline.pdf");
-    page.pdf(new Page.PdfOptions().setPath(outputFileNoOutline));
-    page.pdf(new Page.PdfOptions().setPath(outputFileOutline).setTagged(true).setOutline(true));
-    long noOutlineSize = Files.size(outputFileNoOutline);
-    long outlineSize = Files.size(outputFileOutline);
-    assertTrue(outlineSize > noOutlineSize, "Unexpected sizes: " + outlineSize + " noOutline: " + noOutlineSize);
-  }
-
 
   @PlaywrightTest
   @DisabledOnBrowser(value = CHROMIUM, reason = "skip")

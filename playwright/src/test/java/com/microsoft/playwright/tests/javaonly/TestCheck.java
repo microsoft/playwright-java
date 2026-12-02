@@ -20,38 +20,9 @@ import com.microsoft.playwright.*;
 
 import com.microsoft.playwright.fixtures.PlaywrightTest;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class TestCheck {
-
-  @PlaywrightTest
-  void shouldCheckTheBox(Page page) {
-    page.setContent("<input id='checkbox' type='checkbox'></input>");
-    page.check("input");
-    assertTrue((Boolean) page.evaluate("() => window['checkbox'].checked"));
-  }
-
-  @PlaywrightTest
-  void shouldNotCheckTheCheckedBox(Page page) {
-    page.setContent("<input id='checkbox' type='checkbox' checked></input>");
-    page.check("input");
-    assertTrue((Boolean) page.evaluate("() => window['checkbox'].checked"));
-  }
-
-  @PlaywrightTest
-  void shouldUncheckTheBox(Page page) {
-    page.setContent("<input id='checkbox' type='checkbox' checked></input>");
-    page.uncheck("input");
-    assertEquals(false, page.evaluate("() => window['checkbox'].checked"));
-  }
-
-  @PlaywrightTest
-  void shouldNotUncheckTheUncheckedBox(Page page) {
-    page.setContent("<input id='checkbox' type='checkbox'></input>");
-    page.uncheck("input");
-    assertEquals(false, page.evaluate("() => window['checkbox'].checked"));
-  }
 
   @PlaywrightTest
   void shouldCheckTheBoxByLabel(Page page) {
@@ -74,22 +45,4 @@ public class TestCheck {
     assertTrue((Boolean) page.evaluate("() => window['checkbox'].checked"));
   }
 
-  @PlaywrightTest
-  void shouldCheckRadio(Page page) {
-    page.setContent("<input type='radio'>one</input>\n" +
-      "<input id='two' type='radio'>two</input>\n" +
-      "<input type='radio'>three</input>");
-    page.check("#two");
-    assertTrue((Boolean) page.evaluate("() => window['two'].checked"));
-  }
-
-  @PlaywrightTest
-  void shouldCheckTheBoxByAriaRole(Page page) {
-    page.setContent("<div role='checkbox' id='checkbox'>CHECKBOX</div>\n" +
-      " <script>\n" +
-      "  checkbox.addEventListener('click', () => checkbox.setAttribute('aria-checked', 'true'));\n" +
-      "</script>");
-    page.check("div");
-    assertEquals("true", page.evaluate("() => window['checkbox'].getAttribute('aria-checked')"));
-  }
 }

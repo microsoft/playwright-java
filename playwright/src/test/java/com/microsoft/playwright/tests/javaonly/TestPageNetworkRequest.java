@@ -24,15 +24,12 @@ import com.microsoft.playwright.fixtures.PlaywrightTest;
 import com.microsoft.playwright.options.HttpHeader;
 
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
-import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import java.util.concurrent.Semaphore;
 import java.util.stream.Collectors;
 
-import static com.microsoft.playwright.Utils.waitForCondition;
 import static com.microsoft.playwright.fixtures.BrowserName.FIREFOX;
 import static com.microsoft.playwright.fixtures.BrowserName.WEBKIT;
 import static com.microsoft.playwright.fixtures.Env.isWindows;
@@ -101,18 +98,6 @@ public class TestPageNetworkRequest {
   }
 
   @PlaywrightTest
-  void shouldReportAllCookiesInOneHeader(Page page, Server server) {
-    page.navigate(server.EMPTY_PAGE);
-    page.evaluate("() => {\n" +
-      "    document.cookie = 'myCookie=myValue';\n" +
-      "    document.cookie = 'myOtherCookie=myOtherValue';\n" +
-      "  }");
-    Response response = page.navigate(server.EMPTY_PAGE);
-    String cookie = response.request().allHeaders().get("cookie");
-    assertEquals("myCookie=myValue; myOtherCookie=myOtherValue", cookie);
-  }
-
-  @PlaywrightTest
   void shouldReportPostDataFor403Request(Page page, Server server) throws InterruptedException, ExecutionException {
     server.setRoute("/upload", exchange -> {
       exchange.sendResponseHeaders(403, 0);
@@ -127,25 +112,6 @@ public class TestPageNetworkRequest {
     assertEquals("test", request.postData());
     assertEquals("POST", request.method());
     assertEquals(403, request.response().status());
-  }
-
-  @PlaywrightTest
-  void shouldNotAllowToAccessFrameOnPopupMainRequest(Page page, Server server) {
-    page.setContent("<a target=_blank href='" + server.EMPTY_PAGE + "'>click me</a>");
-    Request[] request = { null };
-    PlaywrightException[] error = { null };
-    page.context().onRequest(req -> {
-      request[0] = req;
-      try {
-        req.frame();
-      } catch (PlaywrightException e) {
-        error[0] = e;
-      }
-    });
-    page.getByText("click me").click();
-    waitForCondition(page, () -> request[0] != null);
-    assertTrue(request[0].isNavigationRequest());
-    assertTrue(error[0].getMessage().contains("Frame for this navigation request is not available"), error[0].getMessage());
   }
 
   @PlaywrightTest

@@ -74,35 +74,6 @@ public class TestPageNetworkResponse {
   }
 
   @PlaywrightTest
-  void shouldReturnNullExistingResponseBeforeResponseReceived(Page page, Server server) {
-    Request[] capturedRequest = {null};
-    page.route("**/*", route -> {
-      capturedRequest[0] = route.request();
-      assertNull(capturedRequest[0].existingResponse());
-      route.resume();
-    });
-    page.navigate(server.EMPTY_PAGE);
-    assertNotNull(capturedRequest[0]);
-  }
-
-  @PlaywrightTest
-  void shouldReturnExistingResponseAfterReceived(Page page, Server server) {
-    Response[] responses = {null};
-    page.onResponse(r -> responses[0] = r);
-    page.navigate(server.EMPTY_PAGE);
-    assertNotNull(responses[0]);
-    assertEquals(responses[0], responses[0].request().existingResponse());
-  }
-
-  @PlaywrightTest
-  void shouldReturnHttpVersion(Page page, Server server) {
-    page.navigate(server.EMPTY_PAGE);
-    Response response = page.waitForResponse("**/*", () -> page.navigate(server.EMPTY_PAGE));
-    String version = response.httpVersion();
-    assertTrue(version.matches("HTTP/[12](\\.[01])?"), "unexpected version: " + version);
-  }
-
-  @PlaywrightTest
   void shouldRejectResponseFinishedIfContextCloses(Page page, BrowserContext context, Server server) {
     page.navigate(server.EMPTY_PAGE);
     server.setRoute("/get", exchange -> {

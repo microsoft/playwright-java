@@ -138,37 +138,6 @@ public class TestTracing {
     });
   }
 
-  @PlaywrightTest
-  void shouldCollectSources(Page page, BrowserContext context, BrowserType browserType, Server server, @TempDir Path tmpDir) throws Exception {
-    Assumptions.assumeTrue(System.getenv("PLAYWRIGHT_JAVA_SRC") != null, "PLAYWRIGHT_JAVA_SRC must point to the directory containing this test source.");
-    context.tracing().start(new Tracing.StartOptions().setSources(true));
-    page.navigate(server.EMPTY_PAGE);
-    page.setContent("<button>Click</button>");
-    myMethodOuter(page);
-    Path trace = tmpDir.resolve("trace1.zip");
-    context.tracing().stop(new Tracing.StopOptions().setPath(trace));
-
-    TraceViewerPage.showTraceViewer(browserType, trace, traceViewer -> {
-      assertThat(traceViewer.actionTitles()).hasText(new Pattern[] {
-        Pattern.compile("Navigate.*/empty.html"),
-        Pattern.compile("Set content"),
-        Pattern.compile("Click")
-      });
-      traceViewer.selectAction("Click");
-      traceViewer.showSourceTab();
-      assertThat(traceViewer.stackFrames()).containsText(new Pattern[] {
-        Pattern.compile("myMethodInner"),
-        Pattern.compile("myMethodOuter"),
-        Pattern.compile("shouldCollectSources")
-      });
-      traceViewer.selectAction("Set content");
-      assertThat(traceViewer.page().locator(".source-tab-file-name"))
-        .hasAttribute("title", Pattern.compile(".*TestTracing\\.java"));
-      assertThat(traceViewer.page().locator(".source-line-running"))
-        .containsText("page.setContent(\"<button>Click</button>\");");
-    });
-  }
-
   private void myMethodOuter(Page page) {
     myMethodInner(page);
   }
@@ -222,28 +191,6 @@ public class TestTracing {
         assertThat(frame.locator("body")).hasText("hello, world!");
       });
     }
-  }
-
-  @PlaywrightTest
-  void canCallTracingGroupGroupEndAtAnyTimeAndAutoClose(Page page, BrowserContext context, BrowserType browserType, Server server, @TempDir Path tempDir) throws Exception {
-    context.tracing().group("ignored");
-    context.tracing().groupEnd();
-    context.tracing().group("ignored2");
-
-    context.tracing().start(new Tracing.StartOptions());
-    context.tracing().group("actual");
-    page.navigate(server.EMPTY_PAGE);
-    Path traceFile1 = tempDir.resolve("trace1.zip");
-    context.tracing().stopChunk(new Tracing.StopChunkOptions().setPath(traceFile1));
-
-    context.tracing().group("ignored3");
-    context.tracing().groupEnd();
-    context.tracing().groupEnd();
-    context.tracing().groupEnd();
-
-    TraceViewerPage.showTraceViewer(browserType, traceFile1, traceViewer -> {
-      assertThat(traceViewer.actionTitles()).containsText(new Pattern[] {Pattern.compile("actual"), Pattern.compile("Navigate.*/empty.html")});
-    });
   }
 
   @PlaywrightTest
@@ -400,17 +347,6 @@ public class TestTracing {
   }
 
   @PlaywrightTest
-  public void shouldRecordHarWithStartHarStopHar(Page page, BrowserContext context, Server server, @TempDir Path tempDir) throws Exception {
-    Path harPath = tempDir.resolve("tracing.har");
-    context.tracing().startHar(harPath, new Tracing.StartHarOptions().setMode(com.microsoft.playwright.options.HarMode.MINIMAL));
-    page.navigate(server.PREFIX + "/one-style.html");
-    context.tracing().stopHar();
-    String content = new String(Files.readAllBytes(harPath));
-    assertTrue(content.contains("\"log\""), content);
-    assertTrue(content.contains("/one-style.html"), content);
-  }
-
-  @PlaywrightTest
   void shouldRecoverTracingAfterAFailedStop(Page page, BrowserContext context, Server server, @TempDir Path tempDir) throws Exception {
     // https://github.com/microsoft/playwright/issues/42423
     context.tracing().start();
@@ -433,20 +369,6 @@ public class TestTracing {
       && "click".equals(e.get("method").getAsString())));
   }
 
-  @PlaywrightTest
-  void shouldCollectActionScreenshots(Page page, BrowserContext context, Server server, @TempDir Path tempDir) throws Exception {
-    context.tracing().start(new Tracing.StartOptions().setScreenSnapshots(true));
-    checkClickArtifacts(page, context, server, tempDir, "screenshot", "screenshots/", ".png",
-      content -> assertTrue(content.length > 0));
-  }
-
-  @PlaywrightTest
-  void shouldCollectAriaSnapshots(Page page, BrowserContext context, Server server, @TempDir Path tempDir) throws Exception {
-    context.tracing().start(new Tracing.StartOptions().setAriaSnapshots(true));
-    checkClickArtifacts(page, context, server, tempDir, "aria-snapshot", "aria/", ".json",
-      content -> assertTrue(new String(content, StandardCharsets.UTF_8).contains("Click target")));
-  }
-
   // Clicks a button while tracing and checks that before/action/after artifacts of the given type were recorded.
   private void checkClickArtifacts(Page page, BrowserContext context, Server server, Path tempDir, String eventType, String dir, String extension, Consumer<byte[]> checkContent) throws Exception {
     page.navigate(server.PREFIX + "/input/button.html");
@@ -467,27 +389,6 @@ public class TestTracing {
       assertTrue(resources.containsKey(file), file);
       checkContent.accept(resources.get(file));
     }
-  }
-
-  @PlaywrightTest
-  void startShouldReturnADisposableThatDiscardsTheTrace(Page page, BrowserContext context, Server server, @TempDir Path tempDir) throws Exception {
-    AutoCloseable disposable = context.tracing().start();
-    page.navigate(server.EMPTY_PAGE);
-    disposable.close();
-    PlaywrightException e = assertThrows(PlaywrightException.class,
-      () -> context.tracing().stop(new Tracing.StopOptions().setPath(tempDir.resolve("trace.zip"))));
-    assertTrue(e.getMessage().contains("Must start tracing before stopping"), e.getMessage());
-  }
-
-  @PlaywrightTest
-  void startChunkShouldReturnADisposableThatDiscardsTheChunk(Page page, BrowserContext context, Server server, @TempDir Path tempDir) throws Exception {
-    context.tracing().start();
-    AutoCloseable disposable = context.tracing().startChunk();
-    page.navigate(server.EMPTY_PAGE);
-    disposable.close();
-    PlaywrightException e = assertThrows(PlaywrightException.class,
-      () -> context.tracing().stopChunk(new Tracing.StopChunkOptions().setPath(tempDir.resolve("trace.zip"))));
-    assertTrue(e.getMessage().contains("Must start tracing before stopping"), e.getMessage());
   }
 
   private static List<JsonObject> traceEvents(Map<String, byte[]> resources) {

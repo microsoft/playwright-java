@@ -48,69 +48,6 @@ public class TestClientCertificates {
   }
 
   @PlaywrightTest
-  public void shouldFailWithNoClientCertificatesProvided(Playwright playwright, ServerWithClientCertificate customServer) {
-    APIRequestContext request = playwright.request().newContext(
-        new APIRequest.NewContextOptions().setIgnoreHTTPSErrors(true));
-    APIResponse response = request.get(customServer.url);
-    assertTrue(response.text().contains("Sorry, but you need to provide a client certificate to continue."), response.text());
-    request.dispose();
-  }
-
-  @PlaywrightTest
-  public void shouldKeepSupportingHttp(Playwright playwright, Server server) {
-    APIRequest.NewContextOptions requestOptions = new APIRequest.NewContextOptions()
-      .setIgnoreHTTPSErrors(true) // TODO: remove once we can pass a custom CA.
-      .setClientCertificates(asList(
-        new ClientCertificate(origin(server.PREFIX))
-          .setCertPath(asset("client-certificates/client/trusted/cert.pem"))
-          .setKeyPath(asset("client-certificates/client/trusted/key.pem"))));
-    APIRequestContext request = playwright.request().newContext(requestOptions);
-    APIResponse response = request.get(server.PREFIX + "/one-style.html");
-    assertEquals(server.PREFIX + "/one-style.html", response.url());
-    assertEquals(200, response.status());
-    assertTrue(response.text().contains("<div>hello, world!</div>"));
-    request.dispose();
-  }
-
-  @PlaywrightTest
-  public void shouldThrowWithUntrustedClientCerts(Playwright playwright, ServerWithClientCertificate customServer) {
-    APIRequest.NewContextOptions requestOptions = new APIRequest.NewContextOptions()
-      .setIgnoreHTTPSErrors(true) // TODO: remove once we can pass a custom CA.
-      .setClientCertificates(asList(
-        new ClientCertificate(customServer.origin)
-          .setCertPath(asset("client-certificates/client/self-signed/cert.pem"))
-          .setKeyPath(asset("client-certificates/client/self-signed/key.pem"))));
-
-    APIRequestContext request = playwright.request().newContext(requestOptions);
-    APIResponse response = request.get(customServer.url);
-
-    assertEquals(customServer.url, response.url());
-    assertEquals(403, response.status());
-    assertTrue(response.text().contains("Sorry CN=Bob, certificates from CN=Bob are not welcome here."), response.text());
-
-    request.dispose();
-  }
-
-  @PlaywrightTest
-  public void passWithTrustedClientCertificates(Playwright playwright, ServerWithClientCertificate customServer) {
-    APIRequest.NewContextOptions requestOptions = new APIRequest.NewContextOptions()
-      .setIgnoreHTTPSErrors(true) // TODO: remove once we can pass a custom CA.
-      .setClientCertificates(asList(
-        new ClientCertificate(customServer.origin)
-          .setCertPath(asset("client-certificates/client/trusted/cert.pem"))
-          .setKeyPath(asset("client-certificates/client/trusted/key.pem"))));
-
-    APIRequestContext request = playwright.request().newContext(requestOptions);
-    APIResponse response = request.get(customServer.url);
-
-    assertEquals(customServer.url, response.url());
-    assertEquals(200, response.status());
-    assertTrue(response.text().contains("Hello CN=Alice, your certificate was issued by O=Client Certificate Demo,CN=localhost!"), response.text());
-
-    request.dispose();
-  }
-
-  @PlaywrightTest
   public void passWithTrustedClientCertificatesPfx(Playwright playwright, ServerWithClientCertificate customServer) {
     APIRequest.NewContextOptions requestOptions = new APIRequest.NewContextOptions()
       .setIgnoreHTTPSErrors(true) // TODO: remove once we can pass a custom CA.

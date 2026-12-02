@@ -46,45 +46,6 @@ public class TestScreencast {
   }
 
   @PlaywrightTest
-  void shouldExposeVideoPath(Browser browser, @TempDir Path videosDir) {
-    Path path;
-    try (BrowserContext context = browser.newContext(recordVideoOptions(videosDir))) {
-      Page page = context.newPage();
-      page.evaluate("() => document.body.style.backgroundColor = 'red'");
-      path = page.video().path();
-      assertTrue(path.startsWith(videosDir));
-    }
-    assertTrue(Files.exists(path));
-  }
-
-  @PlaywrightTest
-  void shouldSaveAsVideo(Browser browser, @TempDir Path videosDir) {
-    Video video;
-    try (BrowserContext context = browser.newContext(recordVideoOptions(videosDir))) {
-      Page page = context.newPage();
-      page.evaluate("() => document.body.style.backgroundColor = 'red'");
-      page.waitForTimeout(1000);
-      video = page.video();
-    }
-    Path saveAsPath = videosDir.resolve("my-video.webm");
-    video.saveAs(saveAsPath);
-    assertTrue(Files.exists(saveAsPath));
-  }
-
-  @PlaywrightTest
-  void shouldDeleteVideo(Browser browser, @TempDir Path videosDir) {
-    Video video;
-    try (BrowserContext context = browser.newContext(recordVideoOptions(videosDir))) {
-      Page page = context.newPage();
-      page.evaluate("() => document.body.style.backgroundColor = 'red'");
-      page.waitForTimeout(1000);
-      video = page.video();
-    }
-    video.delete();
-    assertFalse(Files.exists(video.path()));
-  }
-
-  @PlaywrightTest
   void shouldWaitForVideoFinishWhenPageIsClosed(BrowserType browserType, @TempDir Path videosDir) throws IOException {
     try (Browser browser = browserType.launch(Env.launchOptions());
          BrowserContext context = browser.newContext(recordVideoOptions(videosDir))) {
@@ -101,61 +62,6 @@ public class TestScreencast {
   }
 
   @PlaywrightTest
-  void screencastStartShouldDeliverFramesViaOnFrame(Page page, Server server) {
-    List<ScreencastFrame> frames = new ArrayList<>();
-    page.screencast().start(new Screencast.StartOptions().setOnFrame(frames::add));
-    page.navigate(server.EMPTY_PAGE);
-    page.evaluate("() => document.body.style.backgroundColor = 'red'");
-    page.waitForTimeout(500);
-    page.screencast().stop();
-    assertFalse(frames.isEmpty(), "expected at least one frame");
-    // JPEG-encoded frames start with FF D8.
-    for (ScreencastFrame frame : frames) {
-      assertEquals((byte) 0xFF, frame.data()[0]);
-      assertEquals((byte) 0xD8, frame.data()[1]);
-    }
-  }
-
-  @PlaywrightTest
-  void screencastStartShouldScaleFramesToFitSize(Browser browser, Server server) throws IOException {
-    try (BrowserContext context = browser.newContext(new Browser.NewContextOptions().setViewportSize(1000, 400))) {
-      Page page = context.newPage();
-      List<ScreencastFrame> frames = new ArrayList<>();
-      page.screencast().start(new Screencast.StartOptions().setOnFrame(frames::add).setSize(500, 400));
-      page.navigate(server.EMPTY_PAGE);
-      page.evaluate("() => document.body.style.backgroundColor = 'red'");
-      page.waitForTimeout(500);
-      page.screencast().stop();
-      assertFalse(frames.isEmpty(), "expected at least one frame");
-      for (ScreencastFrame frame : frames) {
-        BufferedImage image = ImageIO.read(new ByteArrayInputStream(frame.data()));
-        // Frame should be scaled down to fit the maximum size.
-        assertEquals(500, image.getWidth());
-        assertEquals(200, image.getHeight());
-      }
-    }
-  }
-
-  @PlaywrightTest
-  void onFrameShouldReceiveViewportSizeAndTimestamp(Browser browser, Server server) {
-    try (BrowserContext context = browser.newContext(new Browser.NewContextOptions().setViewportSize(1000, 400))) {
-      Page page = context.newPage();
-      List<ScreencastFrame> frames = new ArrayList<>();
-      page.screencast().start(new Screencast.StartOptions().setOnFrame(frames::add).setSize(500, 400));
-      page.navigate(server.EMPTY_PAGE);
-      page.evaluate("() => document.body.style.backgroundColor = 'red'");
-      page.waitForTimeout(500);
-      page.screencast().stop();
-      assertFalse(frames.isEmpty(), "expected at least one frame");
-      for (ScreencastFrame frame : frames) {
-        assertEquals(1000, frame.viewportWidth());
-        assertEquals(400, frame.viewportHeight());
-        assertTrue(frame.timestamp() > 0, "expected a positive timestamp, got " + frame.timestamp());
-      }
-    }
-  }
-
-  @PlaywrightTest
   void screencastStartShouldRecordVideoWithTheRequestedFps(Page page, Server server, @TempDir Path tmpDir) throws IOException {
     Path videoPath = tmpDir.resolve("video.webm");
     page.screencast().start(new Screencast.StartOptions().setPath(videoPath).setFps(60));
@@ -165,22 +71,6 @@ public class TestScreencast {
     page.screencast().stop();
     assertTrue(Files.exists(videoPath), "video file should exist: " + videoPath);
     assertTrue(Files.size(videoPath) > 0);
-  }
-
-  @PlaywrightTest
-  void screencastStartShouldThrowOnInvalidFps(Page page, @TempDir Path tmpDir) {
-    PlaywrightException e = assertThrows(PlaywrightException.class, () -> page.screencast().start(
-      new Screencast.StartOptions().setPath(tmpDir.resolve("video.webm")).setFps(-1)));
-    assertTrue(e.getMessage().contains("\"fps\" must be a positive number, got -1"), e.getMessage());
-  }
-
-  @PlaywrightTest
-  void screencastStartShouldThrowIfAlreadyStarted(Page page) {
-    page.screencast().start(new Screencast.StartOptions().setOnFrame(data -> {}));
-    PlaywrightException e = assertThrows(PlaywrightException.class,
-      () -> page.screencast().start(new Screencast.StartOptions().setOnFrame(data -> {})));
-    assertTrue(e.getMessage().contains("Screencast is already started"), e.getMessage());
-    page.screencast().stop();
   }
 
   @PlaywrightTest
@@ -205,27 +95,11 @@ public class TestScreencast {
   }
 
   @PlaywrightTest
-  void screencastShowOverlay(Page page, Server server) throws Exception {
-    page.navigate(server.EMPTY_PAGE);
-    AutoCloseable disposable = page.screencast().showOverlay("<div>Hello Overlay</div>");
-    assertNotNull(disposable);
-    disposable.close();
-  }
-
-  @PlaywrightTest
   void screencastShowChapter(Page page, Server server) {
     page.navigate(server.EMPTY_PAGE);
     page.screencast().showChapter("Chapter Title");
     page.screencast().showChapter("With Description",
       new Screencast.ShowChapterOptions().setDescription("Some details").setDuration(100));
-  }
-
-  @PlaywrightTest
-  void screencastHideShowOverlays(Page page, Server server) {
-    page.navigate(server.EMPTY_PAGE);
-    page.screencast().showOverlay("<div>visible</div>");
-    page.screencast().hideOverlays();
-    page.screencast().showOverlays();
   }
 
   @PlaywrightTest

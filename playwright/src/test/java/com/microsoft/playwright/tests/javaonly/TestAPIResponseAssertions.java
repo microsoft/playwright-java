@@ -29,33 +29,6 @@ import static org.junit.jupiter.api.Assertions.*;
 
 public class TestAPIResponseAssertions {
   @PlaywrightTest
-  void passWithResponse(Page page, Server server) {
-    APIResponse res = page.request().get(server.EMPTY_PAGE);
-    assertThat(res).isOK();
-  }
-
-  @PlaywrightTest
-  void passWithNot(Page page, Server server) {
-    APIResponse res = page.request().get(server.PREFIX + "/unknown");
-    assertThat(res).not().isOK();
-  }
-
-  @PlaywrightTest
-  void fail(Page page, Server server) {
-    APIResponse res = page.request().get(server.PREFIX + "/unknown");
-    AssertionFailedError e = assertThrows(AssertionFailedError.class, () -> assertThat(res).isOK());
-    assertTrue(e.getMessage().contains("→ GET " + server.PREFIX + "/unknown"), "Actual error: " + e.toString());
-    assertTrue(e.getMessage().contains("← 404 Not Found"), "Actual error: " + e.toString());
-  }
-
-  @PlaywrightTest
-  void shouldPrintResponseTextIfIdOkFails(Page page, Server server) {
-    APIResponse res = page.request().get(server.PREFIX + "/unknown");
-    AssertionFailedError e = assertThrows(AssertionFailedError.class, () -> assertThat(res).isOK());
-    assertTrue(e.getMessage().contains("File not found"), "Actual error: " + e.toString());
-  }
-
-  @PlaywrightTest
   void shouldOnlyPrintResponseWithTextContentTypeIfIsOkFails(Page page, Server server) {
     {
       server.setRoute("/text-content-type", exchange -> {

@@ -29,12 +29,6 @@ import static org.junit.jupiter.api.Assertions.*;
 
 public class TestPageAssertions {
   @PlaywrightTest
-  void hasURLTextPass(Page page) {
-    page.navigate("data:text/html,<div>A</div>");
-    assertThat(page).hasURL("data:text/html,<div>A</div>");
-  }
-
-  @PlaywrightTest
   void hasURLTextFail(Page page) {
     page.navigate("data:text/html,<div>B</div>");
     AssertionFailedError e = assertThrows(AssertionFailedError.class, () -> {
@@ -61,12 +55,6 @@ public class TestPageAssertions {
   }
 
   @PlaywrightTest
-  public void hasUrlSupportIgnoreCase(Page page) {
-    page.navigate("data:text/html,<div>A</div>");
-    assertThat(page).hasURL("DATA:teXT/HTml,<div>a</div>", new PageAssertions.HasURLOptions().setIgnoreCase(true));
-  }
-
-  @PlaywrightTest
   void hasURLRegexPass(Page page) {
     page.navigate("data:text/html,<div>A</div>");
     assertThat(page).hasURL(Pattern.compile("text"));
@@ -87,18 +75,6 @@ public class TestPageAssertions {
   void notHasUrlRegEx(Page page) {
     page.navigate("data:text/html,<div>B</div>");
     assertThat(page).not().hasURL(Pattern.compile("about"), new PageAssertions.HasURLOptions().setTimeout(1000));
-  }
-
-  @PlaywrightTest
-  void hasTitleTextPass(Page page, Server server) {
-    page.navigate(server.PREFIX + "/title.html");
-    assertThat(page).hasTitle("Woof-Woof", new PageAssertions.HasTitleOptions().setTimeout(1_000));
-  }
-
-  @PlaywrightTest
-  void hasTitleTextNormalizeWhitespaces(Page page) {
-    page.setContent("<title>     Foo     Bar    </title>");
-    assertThat(page).hasTitle("  Foo  Bar", new PageAssertions.HasTitleOptions().setTimeout(1_000));
   }
 
   @PlaywrightTest

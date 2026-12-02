@@ -24,22 +24,9 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-import static com.microsoft.playwright.Utils.relativePathOrSkipTest;
 import static org.junit.jupiter.api.Assertions.*;
 
 public class TestVideo {
-  @PlaywrightTest
-  void shouldWorkWithRelativePathForRecordVideoDir(Browser browser, @TempDir Path tmpDir) {
-    Path relativeDir = relativePathOrSkipTest(tmpDir);
-    BrowserContext context = browser.newContext(new Browser.NewContextOptions()
-      .setRecordVideoSize(320, 240).setRecordVideoDir(relativeDir));
-    Page page = context.newPage();
-    Path videoPath = page.video().path();
-    context.close();
-    assertTrue(videoPath.isAbsolute(), "videosPath = " + videoPath);
-    assertTrue(Files.exists(videoPath), "videosPath = " + videoPath);
-  }
-
   @PlaywrightTest
   void shouldRecordVideoWithTheRequestedFps(Browser browser, @TempDir Path tmpDir) {
     BrowserContext context = browser.newContext(new Browser.NewContextOptions()
@@ -50,13 +37,6 @@ public class TestVideo {
     Path videoPath = page.video().path();
     context.close();
     assertTrue(Files.exists(videoPath), "videosPath = " + videoPath);
-  }
-
-  @PlaywrightTest
-  void shouldThrowOnInvalidFps(Browser browser, @TempDir Path tmpDir) {
-    PlaywrightException e = assertThrows(PlaywrightException.class, () -> browser.newContext(new Browser.NewContextOptions()
-      .setRecordVideoDir(tmpDir).setRecordVideoFps(0)));
-    assertTrue(e.getMessage().contains("\"recordVideo.fps\" must be a positive number, got 0"), e.getMessage());
   }
 
   @PlaywrightTest

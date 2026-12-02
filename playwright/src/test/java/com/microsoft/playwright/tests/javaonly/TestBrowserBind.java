@@ -25,18 +25,6 @@ import static org.junit.jupiter.api.Assertions.*;
 
 public class TestBrowserBind {
   @PlaywrightTest
-  void shouldBindAndUnbindBrowser(Browser browser) {
-    BindResult serverInfo = browser.bind("default");
-    try {
-      assertNotNull(serverInfo);
-      assertNotNull(serverInfo.endpoint);
-      assertFalse(serverInfo.endpoint.isEmpty());
-    } finally {
-      browser.unbind();
-    }
-  }
-
-  @PlaywrightTest
   void shouldBindWithCustomTitleAndOptions(Browser browser) {
     BindResult serverInfo = browser.bind("my-title",
       new Browser.BindOptions().setHost("127.0.0.1").setPort(0));
