@@ -49,17 +49,17 @@ public class Utils {
     }
   }
 
-  static void assertJsonEquals(Object expected, Object actual) {
+  public static void assertJsonEquals(Object expected, Object actual) {
     assertJsonEquals(new Gson().toJson(expected), actual);
   }
 
-  static void assertJsonEquals(String expected, Object actual) {
+  public static void assertJsonEquals(String expected, Object actual) {
     JsonElement actualJson = JsonParser.parseString(new Gson().toJson(actual));
     assertEquals(JsonParser.parseString(expected), actualJson);
   }
 
   @SuppressWarnings("unchecked")
-  static <K,V> Map<K, V> mapOf(Object... entries) {
+  public static <K,V> Map<K, V> mapOf(Object... entries) {
     Map result = new HashMap();
     for (int i = 0; i + 1 < entries.length; i += 2) {
       result.put(entries[i], entries[i + 1]);
@@ -67,7 +67,7 @@ public class Utils {
     return result;
   }
 
-  static Frame attachFrame(Page page, String name, String url) {
+  public static Frame attachFrame(Page page, String name, String url) {
     JSHandle handle = page.evaluateHandle("async ({ frameId, url }) => {\n" +
       "  const frame = document.createElement('iframe');\n" +
       "  frame.src = url;\n" +
@@ -79,7 +79,7 @@ public class Utils {
     return handle.asElement().contentFrame();
   }
 
-  static void copy(InputStream in, OutputStream out) throws IOException {
+  public static void copy(InputStream in, OutputStream out) throws IOException {
     byte[] buffer = new byte[8192];
     int read;
     while ((read = in.read(buffer, 0, 8192)) != -1) {
@@ -87,7 +87,7 @@ public class Utils {
     }
   }
 
-  static Map<String, byte[]> parseZip(Path trace) throws IOException {
+  public static Map<String, byte[]> parseZip(Path trace) throws IOException {
     Map<String, byte[]> entries = new HashMap<>();
     try (ZipInputStream zis = new ZipInputStream(new FileInputStream(trace.toFile()))) {
       for (ZipEntry zipEntry = zis.getNextEntry(); zipEntry != null; zipEntry = zis.getNextEntry()) {
@@ -102,7 +102,7 @@ public class Utils {
     return entries;
   }
 
-  static Map<String, byte[]> extractZip(Path zipPath, Path toDir) throws IOException {
+  public static Map<String, byte[]> extractZip(Path zipPath, Path toDir) throws IOException {
     Map<String, byte[]> entries = new HashMap<>();
     Files.createDirectories(toDir);
     try (ZipInputStream zis = new ZipInputStream(new FileInputStream(zipPath.toFile()))) {
@@ -123,8 +123,8 @@ public class Utils {
   }
 
 
-  enum OS { WINDOWS, MAC, LINUX, UNKNOWN }
-  static OS getOS() {
+  public enum OS { WINDOWS, MAC, LINUX, UNKNOWN }
+  public static OS getOS() {
     String name = System.getProperty("os.name").toLowerCase();
     if (name.contains("win")) {
       return OS.WINDOWS;
@@ -138,11 +138,11 @@ public class Utils {
     return OS.UNKNOWN;
   }
 
-  static int osVersion() {
+  public static int osVersion() {
     return Integer.parseInt(System.getProperty("os.version").split("\\.")[0]);
   }
 
-  static List<String> expectedSSLError(String browserName) {
+  public static List<String> expectedSSLError(String browserName) {
     switch (browserName) {
       case "chromium":
         switch (getOS()) {
@@ -166,7 +166,7 @@ public class Utils {
     }
   }
 
-  static String getBrowserNameFromEnv() {
+  public static String getBrowserNameFromEnv() {
     String browserName = System.getenv("BROWSER");
     if (browserName == null) {
       browserName = "chromium";
@@ -188,7 +188,7 @@ public class Utils {
     }
   }
 
-  static SameSiteAttribute defaultSameSiteCookieValue(BrowserName browserName) {
+  public static SameSiteAttribute defaultSameSiteCookieValue(BrowserName browserName) {
     if (browserName == BrowserName.CHROMIUM) return SameSiteAttribute.LAX;
     if (browserName == BrowserName.WEBKIT && Env.isLinux) return SameSiteAttribute.LAX;
     if (browserName == BrowserName.WEBKIT && !Env.isLinux) return SameSiteAttribute.NONE;
@@ -196,15 +196,15 @@ public class Utils {
     return SameSiteAttribute.NONE;
   }
 
-  static void waitForCondition(Page page, BooleanSupplier predicate) {
+  public static void waitForCondition(Page page, BooleanSupplier predicate) {
     waitForCondition(page, predicate, 5_000);
   }
 
-  static void waitForCondition(Page page, BooleanSupplier predicate, int timeoutMs) {
+  public static void waitForCondition(Page page, BooleanSupplier predicate, int timeoutMs) {
     page.waitForCondition(predicate, new Page.WaitForConditionOptions().setTimeout(timeoutMs));
   }
 
-  static boolean chromiumVersionLessThan(String a, String b) {
+  public static boolean chromiumVersionLessThan(String a, String b) {
     String[] aParts = a.split("\\.");
     String[] bParts = b.split("\\.");
     for (int i = 0; i < 4; i++) {
@@ -216,28 +216,28 @@ public class Utils {
     return false;
   }
 
-  static void verifyViewport(Page page, int width, int height) {
+  public static void verifyViewport(Page page, int width, int height) {
     assertEquals(width, page.viewportSize().width);
     assertEquals(height, page.viewportSize().height);
     assertEquals(width, page.evaluate("window.innerWidth"));
     assertEquals(height, page.evaluate("window.innerHeight"));
   }
 
-  static String generateDifferentOriginScheme(final Server server){
+  public static String generateDifferentOriginScheme(final Server server){
     return server.PREFIX.startsWith("http://") ?
       server.PREFIX.replace("http://", "https://") :
       server.PREFIX.replace("https://", "http://");
   }
 
-  static String generateDifferentOriginHostname(final Server server){
+  public static String generateDifferentOriginHostname(final Server server){
     return server.PREFIX.replace("localhost", "mismatching-hostname");
   }
 
-  static String generateDifferentOriginPort(final Server server){
+  public static String generateDifferentOriginPort(final Server server){
     return server.PREFIX.replace(String.valueOf(server.PORT), String.valueOf(server.PORT+1));
   }
 
-  static Path relativePathOrSkipTest(Path path) {
+  public static Path relativePathOrSkipTest(Path path) {
     Path cwd = Paths.get("").toAbsolutePath();
     try  {
       return cwd.relativize(path.toAbsolutePath());

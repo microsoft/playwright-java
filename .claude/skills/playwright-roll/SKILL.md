@@ -115,7 +115,7 @@ The checker lists each test that is in the registry and not ported, and each por
 
 A test marked `@Fixme("driver: ...")` or `@Fixme("java: ...")` may pass now. It fails when it does: remove the mark then. Never change a port to make it pass.
 
-Upstream tests cover a new API. Add a Java-only test in `com/microsoft/playwright/` only for what upstream does not test: a Java overload, a Java-only option type.
+Upstream tests cover a new API. Add a Java-only test in `com/microsoft/playwright/tests/javaonly/` only for what upstream does not test: a Java overload, a Java-only option type.
 
 ## 5. Check
 
@@ -199,7 +199,7 @@ When the driver is the new one and the error stays, a protocol hunk is not porte
 When `mvn test` hangs and surefire times the JVM out, it writes thread dumps to `playwright/target/surefire-reports/<timestamp>-jvmRun*.dump`. To find the stuck test:
 
 ```bash
-grep "com.microsoft.playwright.Test" playwright/target/surefire-reports/*-jvmRun1.dump | sort -u
+grep "com.microsoft.playwright.tests." playwright/target/surefire-reports/*-jvmRun1.dump | sort -u
 ```
 
 Each line is a stack frame inside a test method. The test that is blocked in `runUntil`, `Future.get()` or a wait is the hanging one.
