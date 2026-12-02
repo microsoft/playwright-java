@@ -11,11 +11,11 @@ Read `AGENTS.md` and `playwright/src/main/AGENTS.md` first.
 
 A roll moves `scripts/DRIVER_VERSION` to a newer commit and ports everything that changed in the client between the two commits.
 
-**The port is line by line.** The Java client is a line-by-line translation of the JS client, and a roll keeps it that way. You do not design anything. You take the upstream diff of a file and make the same change at the same place in the Java file, with the patterns of `playwright/src/main/AGENTS.md`. When a hunk does not translate with those patterns, stop and report the hunk. Do not invent a different implementation.
+**The port is line by line.** The Java client is a line-by-line translation of the JS client, and a roll keeps it that way. You do not design anything. You take the upstream diff of a file and make the same change at the same place in the Java file, with the patterns of `playwright/src/main/AGENTS.md`. When a hunk does not translate with those patterns, do not invent a different implementation: leave that hunk, and report it.
 
 **The generator is part of the roll.** A roll may need a change to `scripts/generate_java_api.mts`, the generator of the public API. When the upstream docs describe a Java API that the generator does not produce, update the generator to support it, and go on with the roll. This is not a reason to stop. See *When the generator needs a change*.
 
-**A blocked hunk does not block the rest.** When you stop on a hunk, port every hunk and test that does not depend on it, and report the blocked hunk in the PR.
+**A blocked hunk does not block the rest.** Do not stop the roll on a hunk that you leave. Port every other hunk and test that does not depend on it, finish the remaining steps, and report the blocked hunk in the PR: the upstream file and lines, and what it needs.
 
 ## 1. Roll
 
