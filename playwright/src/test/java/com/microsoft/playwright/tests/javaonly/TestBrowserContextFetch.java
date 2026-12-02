@@ -38,6 +38,7 @@ import java.util.stream.Collectors;
 
 import static com.microsoft.playwright.Utils.mapOf;
 import static org.junit.jupiter.api.Assertions.*;
+import java.io.OutputStreamWriter;
 
 public class TestBrowserContextFetch {
   //     server.setRoute("/one-style.css", exchange -> exchange.getResponseBody().close());
@@ -289,5 +290,39 @@ public class TestBrowserContextFetch {
     BrowserContext context = browser.newContext();
     context.request().dispose();
     context.close();
+  }
+
+  @PlaywrightTest
+  void shouldReturnErrorWithWrongCredentials(Browser browser, Server server) {
+    server.setAuth("/empty.html", "user", "pass");
+    try (BrowserContext context = browser.newContext(
+      new Browser.NewContextOptions().setHttpCredentials("user", "wrong"))) {
+      APIResponse response = context.request().get(server.EMPTY_PAGE);
+      assertEquals(401, response.status());
+    }
+  }
+
+  @PlaywrightTest
+  public void shouldRetryECONNRESET(BrowserContext context, Server server) {
+    int[] requestCount = {0};
+    server.setRoute("/test", exchange -> {
+      if (requestCount[0]++ < 3) {
+        exchange.close();
+        return;
+      }
+      exchange.getResponseHeaders().add("Content-Type", "text/plain");
+      exchange.sendResponseHeaders(200, 0);
+      try (OutputStreamWriter writer = new OutputStreamWriter(exchange.getResponseBody())) {
+        writer.write("Hello!");
+      }
+    });
+
+    APIRequestContext requestContext = context.request();
+    APIResponse response = requestContext.get(server.PREFIX + "/test",
+      RequestOptions.create().setMaxRetries(3));
+
+    assertEquals(200, response.status());
+    assertEquals("Hello!", response.text());
+    assertEquals(4, requestCount[0]);
   }
 }

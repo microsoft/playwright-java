@@ -48,4 +48,14 @@ public class TestWaitForFunction {
     page.waitForFunction("() => window['__done']");
   }
 
+
+  @PlaywrightTest
+  void shouldSurviveCrossProcessNavigation(Page page, Server server) {
+    page.navigate(server.EMPTY_PAGE);
+    page.reload();
+    page.navigate(server.CROSS_PROCESS_PREFIX + "/grid.html");
+    page.evaluate("() => window['__FOO'] = 1");
+    JSHandle result = page.waitForFunction("window.__FOO === 1");
+    assertNotNull(result);
+  }
 }

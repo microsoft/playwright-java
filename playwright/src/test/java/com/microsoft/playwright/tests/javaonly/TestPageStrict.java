@@ -42,4 +42,13 @@ public class TestPageStrict {
     });
     assertTrue(e.getMessage().contains("strict mode violation"));
   }
+
+  @PlaywrightTest
+  void shouldFailPageTextContentInStrictMode(Page page) {
+    page.setContent("<span>span1</span><div><span>target</span></div>");
+    PlaywrightException e = assertThrows(PlaywrightException.class, () -> {
+      page.textContent("span", new Page.TextContentOptions().setStrict(true));
+    });
+    assertTrue(e.getMessage().contains("strict mode violation"));
+  }
 }

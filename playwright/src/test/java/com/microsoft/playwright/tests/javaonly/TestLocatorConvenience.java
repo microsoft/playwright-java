@@ -60,4 +60,18 @@ public class TestLocatorConvenience {
     assertEquals("Locator@div", locator.toString());
     assertEquals("my div", described.toString());
   }
+
+  @PlaywrightTest
+  void shouldHaveANicePreview(Page page, Server server) {
+    page.navigate(server.PREFIX + "/dom.html");
+    Locator outer = page.locator("#outer");
+    Locator inner = outer.locator("#inner");
+    Locator check = page.locator("#check");
+    JSHandle text = inner.evaluateHandle("e => e.firstChild");
+    page.evaluate("() => 1");  // Give them a chance to calculate the preview.
+    assertEquals("locator(\"#outer\")", outer.toString());
+    assertEquals("locator(\"#outer\").locator(\"#inner\")", inner.toString());
+    assertEquals("JSHandle@#text=Text,↵more text", text.toString());
+    assertEquals("locator(\"#check\")", check.toString());
+  }
 }
