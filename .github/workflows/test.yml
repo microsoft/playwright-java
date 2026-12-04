@@ -45,6 +45,7 @@ jobs:
       run: $CI_ENV_EXEC mvn test --no-transfer-progress --fail-at-end ${{ runner.os == 'Windows' && '-D junit.parallel.factor=0.25' || '' }} -D org.slf4j.simpleLogger.showDateTime=true -D org.slf4j.simpleLogger.dateTimeFormat=HH:mm:ss
       env:
         BROWSER: ${{ matrix.browser }}
+        PWTEST_NO_WINDOW_MANAGER: ${{ runner.os == 'Linux' && '1' || '' }}
     - name: Run tracing tests w/ sources
       run: $CI_ENV_EXEC mvn test --no-transfer-progress --fail-at-end --projects=playwright -D test=*TestTracing* -D org.slf4j.simpleLogger.showDateTime=true -D org.slf4j.simpleLogger.dateTimeFormat=HH:mm:ss
       env:
@@ -101,6 +102,7 @@ jobs:
         env:
           BROWSER: chromium
           BROWSER_CHANNEL: ${{ matrix.browser-channel }}
+          PWTEST_NO_WINDOW_MANAGER: ${{ runner.os == 'Linux' && '1' || '' }}
 
   Java_25:
     timeout-minutes: 90
@@ -135,6 +137,7 @@ jobs:
         run: $CI_ENV_EXEC mvn test --no-transfer-progress --fail-at-end
         env:
           BROWSER: ${{ matrix.browser }}
+          PWTEST_NO_WINDOW_MANAGER: '1'
       - name: Test Spring Boot Starter
         shell: bash
         env:
