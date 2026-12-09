@@ -206,6 +206,28 @@ public class TestPageClick {
   }
 
   @PlaywrightTest
+  @DisplayName("CL-123 should click an inline element when its first child is visually hidden")
+  void shouldClickAnInlineElementWhenItsFirstChildIsVisuallyHidden(Page page) {
+    // The hidden child is 1x1, it is above the box of the span and it does not receive pointer events.
+    page.setContent("\n" +
+      "    <style>\n" +
+      "    i {\n" +
+      "      position: absolute;\n" +
+      "      width: 1px;\n" +
+      "      height: 1px;\n" +
+      "      overflow: hidden;\n" +
+      "      clip-path: inset(50%);\n" +
+      "    }\n" +
+      "    </style>\n" +
+      "    <p style=\"line-height: 27px\">\n" +
+      "      Before <span onclick='window.CLICKED = 42;'><i>woof</i><b>doggo</b></span> after\n" +
+      "    </p>\n" +
+      "  ");
+    page.click("span");
+    assertEquals(42, page.evaluate("CLICKED"));
+  }
+
+  @PlaywrightTest
   @DisplayName("CL-016 should select the text by triple clicking")
   void shouldSelectTheTextByTripleClicking(Page page, TestServer server) {
     page.navigate(server.PREFIX + "/input/textarea.html");
@@ -375,6 +397,22 @@ public class TestPageClick {
     page.navigate(server.PREFIX + "/input/rotatedButton.html");
     page.click("button");
     assertEquals("Clicked", page.evaluate("result"));
+
+    page.setContent("\n" +
+      "    <button onclick=\"window['clicked'] = event.isTrusted\">Click target</button>\n" +
+      "    <style>\n" +
+      "      button {\n" +
+      "        position: fixed;\n" +
+      "        left: -280px;\n" +
+      "        top: 80px;\n" +
+      "        width: 360px;\n" +
+      "        height: 80px;\n" +
+      "        transform: rotate(45deg);\n" +
+      "      }\n" +
+      "    </style>\n" +
+      "  ");
+    page.locator("button").click();
+    assertEquals(true, page.evaluate("() => window['clicked']"));
   }
 
   @PlaywrightTest

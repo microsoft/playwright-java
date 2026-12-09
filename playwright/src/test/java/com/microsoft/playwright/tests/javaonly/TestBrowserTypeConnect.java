@@ -16,11 +16,16 @@
 
 package com.microsoft.playwright.tests.javaonly;
 
+import com.google.gson.JsonPrimitive;
 import com.microsoft.playwright.*;
 
 import com.microsoft.playwright.fixtures.Fixture;
+import com.microsoft.playwright.fixtures.ChildProcessFactory;
+import com.microsoft.playwright.fixtures.EnabledOnBrowser;
 import com.microsoft.playwright.fixtures.PlaywrightTest;
+import com.microsoft.playwright.fixtures.RunServer;
 import com.microsoft.playwright.fixtures.Scope;
+import com.microsoft.playwright.options.ConnectLaunchOptions;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -33,6 +38,7 @@ import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 import static com.microsoft.playwright.Utils.*;
+import static com.microsoft.playwright.fixtures.BrowserName.CHROMIUM;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Arrays.asList;
 import static org.junit.jupiter.api.Assertions.*;
@@ -52,6 +58,30 @@ public class TestBrowserTypeConnect {
 
   void shouldHandleExceptionsDuringConnect() {
     // This is an implementation detail test
+  }
+
+  @PlaywrightTest
+  @EnabledOnBrowser(CHROMIUM)
+  void shouldPassLaunchOptionsAndLetHeadersOverrideThem(BrowserType browserType, ChildProcessFactory childProcess) {
+    RunServer server = new RunServer();
+    server.start(childProcess, new RunServer.Options().setUnsafe(true));
+    try {
+      String userAgent = "launch-options-\u00e9\u4e2d";
+      BrowserType.ConnectOptions options = new BrowserType.ConnectOptions().setLaunchOptions(
+        new ConnectLaunchOptions().setHeadless(true).setArgs(asList("--enable-automation", "--user-agent=" + userAgent)));
+      try (Browser remote = browserType.connect(server.wsEndpoint(), options)) {
+        assertTrue(remote.newBrowserCDPSession().send("Browser.getBrowserCommandLine")
+          .getAsJsonArray("arguments").contains(new JsonPrimitive("--user-agent=" + userAgent)));
+      }
+      assertNull(options.headers);
+      options.setHeaders(Collections.singletonMap("x-playwright-launch-options",
+        "{\"headless\":true,\"args\":[\"--user-agent=header-override\"]}"));
+      try (Browser remote = browserType.connect(server.wsEndpoint(), options)) {
+        assertEquals("header-override", remote.newPage().evaluate("navigator.userAgent"));
+      }
+    } finally {
+      server.close();
+    }
   }
 
   @PlaywrightTest

@@ -644,30 +644,55 @@ public class TestClientCertificates {
     }
 
     @PlaywrightTest
-    @DisplayName("CC-015 should pass through to non-matching origin with self-signed cert")
-    void shouldPassThroughToNonMatchingOriginWithSelfSignedCert(Browser browser, HttpsTestServer httpsServer) {
+    @DisplayName("CC-015 should load non-matching origin with self-signed cert when ignoreHTTPSErrors is set")
+    void shouldLoadNonMatchingOriginWithSelfSignedCertWhenIgnoreHTTPSErrorsIsSet(Browser browser, HttpsTestServer httpsServer, BrowserName browserName) {
       httpsServer.setRoute("/hello.html", (req, res) -> {
         res.writeHead(200, "Content-Type", "text/html");
         res.end("<html><body><div data-testid=\"message\">hello</div></body></html>");
       });
       Page page = browser.newPage(new Browser.NewPageOptions()
+        .setIgnoreHTTPSErrors(true)
         .setClientCertificates(Arrays.asList(trustedCertificate("https://not-matching.com"))));
-      page.navigate(httpsServer.PREFIX + "/hello.html");
+      String prefix = browserName == BrowserName.WEBKIT && Env.isMac ? httpsServer.PREFIX.replace("localhost", "local.playwright") : httpsServer.PREFIX;
+      page.navigate(prefix + "/hello.html");
       assertThat(page.getByTestId("message")).hasText("hello");
       page.close();
     }
 
     @PlaywrightTest
-    @DisplayName("CC-016 should not intercept TLS for origins without a client certificate")
-    void shouldNotInterceptTLSForOriginsWithoutAClientCertificate(Browser browser, HttpsTestServer httpsServer) {
-      // If the proxy intercepted this origin, the browser would see its self-signed cert (CN=localhost)
-      // instead of the real server cert (CN=playwright-test).
+    @DisplayName("CC-042 should reject self-signed cert of non-matching origin by default")
+    void shouldRejectSelfSignedCertOfNonMatchingOriginByDefault(Browser browser, HttpsTestServer httpsServer, BrowserName browserName) {
+      java.util.concurrent.atomic.AtomicInteger requestCount = new java.util.concurrent.atomic.AtomicInteger();
+      httpsServer.setRoute("/empty.html", (req, res) -> {
+        requestCount.incrementAndGet();
+        res.end();
+      });
       Page page = browser.newPage(new Browser.NewPageOptions()
         .setClientCertificates(Arrays.asList(trustedCertificate("https://not-matching.com"))));
-      Response response = page.navigate(httpsServer.EMPTY_PAGE);
-      assertEquals(true, response.ok());
-      SecurityDetails securityDetails = response.securityDetails();
-      assertTrue(securityDetails.subjectName.contains("playwright-test"));
+      String url = browserName == BrowserName.WEBKIT && Env.isMac ? httpsServer.EMPTY_PAGE.replace("localhost", "local.playwright") : httpsServer.EMPTY_PAGE;
+      Response response = page.navigate(url);
+      assertEquals(503, response.status());
+      assertThat(page.getByText("Playwright client-certificate error: self-signed certificate")).isVisible();
+      assertEquals(0, requestCount.get());
+      page.close();
+    }
+
+    @PlaywrightTest
+    @DisplayName("CC-043 should reject request to server with self-signed cert by default")
+    void shouldRejectRequestToServerWithSelfSignedCertByDefault(Browser browser, TestServer server, HttpsTestServer httpsServer, BrowserName browserName) {
+      java.util.concurrent.atomic.AtomicInteger requestCount = new java.util.concurrent.atomic.AtomicInteger();
+      httpsServer.setRoute("/data.json", (req, res) -> {
+        requestCount.incrementAndGet();
+        res.end("{}");
+      });
+      Page page = browser.newPage(new Browser.NewPageOptions()
+        .setClientCertificates(Arrays.asList(trustedCertificate("https://not-matching.com"))));
+      page.navigate(server.EMPTY_PAGE);
+      String prefix = browserName == BrowserName.WEBKIT && Env.isMac ? httpsServer.PREFIX.replace("localhost", "local.playwright") : httpsServer.PREFIX;
+      Response response = page.waitForResponse(prefix + "/data.json",
+        () -> page.evaluate("url => fetch(url, { mode: 'no-cors' }).catch(() => {})", prefix + "/data.json"));
+      assertEquals(503, response.status());
+      assertEquals(0, requestCount.get());
       page.close();
     }
 

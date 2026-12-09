@@ -33,6 +33,10 @@ import org.junit.jupiter.api.DisplayName;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.Map;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Collectors;
@@ -266,6 +270,86 @@ public class TestScreencast {
   // SC-014 empty video: not ported, see upstream_not_ported.txt.
 
   // SC-015 start dispose stops recording: not ported, see upstream_not_ported.txt.
+
+  // SC-040 start should record a page opened in the background: not ported, see upstream_not_ported.txt.
+
+  @PlaywrightTest
+  @DisplayName("SC-039 start should record mp4 video in Chromium")
+  void startShouldRecordMp4VideoInChromium(Browser browser, BrowserType browserType, BrowserName browserName, TestInfo testInfo) throws Exception {
+    BrowserContext context = browser.newContext(new Browser.NewContextOptions().setViewportSize(1000, 400));
+    Page page = context.newPage();
+    Path videoPath = testInfo.outputPath("video.mp4");
+    if (browserName != BrowserName.CHROMIUM || Env.isBidi()) {
+      PlaywrightException error = assertThrows(PlaywrightException.class,
+        () -> page.screencast().start(new Screencast.StartOptions().setPath(videoPath)));
+      assertTrue(error.getMessage().contains("Recording mp4 video is not supported in this browser"));
+      // The failed start does not block the next one.
+      page.screencast().start(new Screencast.StartOptions().setPath(testInfo.outputPath("video.webm")));
+      page.screencast().stop();
+      context.close();
+      return;
+    }
+
+    // Frames are delivered together with the mp4 recording.
+    List<byte[]> frames = new ArrayList<>();
+    page.screencast().start(new Screencast.StartOptions().setPath(videoPath).setSize(500, 400)
+      .setOnFrame(frame -> frames.add(frame.data())));
+    page.evaluate("() => document.body.style.backgroundColor = 'red'");
+    ensureSomeFrames(page);
+    page.screencast().stop();
+    assertTrue(frames.size() > 0);
+
+    byte[] data = Files.readAllBytes(videoPath);
+    assertTrue(new String(data, StandardCharsets.ISO_8859_1).contains("av01"));
+    Map<?, ?> video = (Map<?, ?>) page.evaluate("async base64 => {\n" +
+      "  const video = document.createElement('video');\n" +
+      "  video.src = 'data:video/mp4;base64,' + base64;\n" +
+      "  await new Promise((resolve, reject) => {\n" +
+      "    video.onloadedmetadata = resolve;\n" +
+      "    video.onerror = () => reject(new Error('Failed to load the video'));\n" +
+      "  });\n" +
+      "  return { width: video.videoWidth, height: video.videoHeight, duration: video.duration };\n" +
+      "}", Base64.getEncoder().encodeToString(data));
+    assertEquals(500, video.get("width"));
+    assertEquals(200, video.get("height"));
+    assertTrue(((Number) video.get("duration")).doubleValue() > 0);
+
+    // The second recording works after the first one is stopped.
+    Path videoPath2 = testInfo.outputPath("video2.mp4");
+    page.screencast().start(new Screencast.StartOptions().setPath(videoPath2));
+    page.screencast().stop();
+    assertTrue(new String(Files.readAllBytes(videoPath2), StandardCharsets.ISO_8859_1).contains("av01"));
+    context.close();
+
+    // Page close and context close save a recording that was not stopped. As with WebM,
+    // the video stays in artifactsDir, it is not copied to the path.
+    Path artifactsDir = testInfo.outputPath("artifacts");
+    Browser browser2 = browserType.launch(Env.launchOptions().setArtifactsDir(artifactsDir));
+    BrowserContext context2 = browser2.newContext();
+    Page page1 = context2.newPage();
+    Page page2 = context2.newPage();
+    // Read artifactsDir only when no recording runs. The file of a running recording
+    // is open for writing, and it gets the video data before the recording stops.
+    page1.screencast().start(new Screencast.StartOptions().setPath(testInfo.outputPath("video3.mp4")));
+    page1.close();
+    assertEquals(1, savedVideos(artifactsDir).size());
+    page2.screencast().start(new Screencast.StartOptions().setPath(testInfo.outputPath("video4.mp4")));
+    context2.close();
+    assertEquals(2, savedVideos(artifactsDir).size());
+    browser2.close();
+  }
+
+  private static List<Path> savedVideos(Path artifactsDir) throws IOException {
+    List<Path> videos = new ArrayList<>();
+    try (Stream<Path> files = Files.list(artifactsDir)) {
+      for (Path file : files.collect(Collectors.toList())) {
+        if (new String(Files.readAllBytes(file), StandardCharsets.ISO_8859_1).contains("av01")) {
+          videos.add(file);
+        }
+      }
+    }
+    return videos;
+  }
 
   private static int[] jpegDimensions(byte[] buffer) {
     int i = 2; // skip SOI marker (FF D8)

@@ -450,10 +450,20 @@ public class BrowserContextImpl extends ChannelOwner implements BrowserContext {
 
   @Override
   public PageImpl newPage() {
+    return newPage(null);
+  }
+
+  @Override
+  public PageImpl newPage(NewPageOptions options) {
+    if (options == null) {
+      options = new NewPageOptions();
+    }
     if (ownerPage != null) {
       throw new PlaywrightException("Please use browser.newContext()");
     }
-    return channel.newPage(new BrowserContextNewPageParams(), NO_TIMEOUT).page;
+    BrowserContextNewPageParams params = new BrowserContextNewPageParams();
+    params.background = options.background;
+    return channel.newPage(params, NO_TIMEOUT).page;
   }
 
   @Override
@@ -529,8 +539,18 @@ public class BrowserContextImpl extends ChannelOwner implements BrowserContext {
     channel.setOffline(params, NO_TIMEOUT);
   }
 
-  // java: httpCredentials is an HttpCredentials, a List of them or null.
-  void setHTTPCredentials(Object httpCredentials) {
+  @Override
+  public void setHTTPCredentials(com.microsoft.playwright.options.HttpCredentials httpCredentials) {
+    setHTTPCredentials((Object) httpCredentials);
+  }
+
+  @Override
+  public void setHTTPCredentials(List<com.microsoft.playwright.options.HttpCredentials> httpCredentials) {
+    setHTTPCredentials((Object) httpCredentials);
+  }
+
+  // java: the shared implementation of the HttpCredentials and List overloads.
+  private void setHTTPCredentials(Object httpCredentials) {
     BrowserContextSetHTTPCredentialsParams params = new BrowserContextSetHTTPCredentialsParams();
     params.httpCredentials = toHttpCredentialsProtocol(httpCredentials);
     channel.setHTTPCredentials(params, NO_TIMEOUT);

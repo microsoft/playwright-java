@@ -135,9 +135,9 @@ public interface WebSocket {
    */
   String url();
   /**
-   * Performs action and waits for a frame to be sent. If predicate is provided, it passes {@code WebSocketFrame} value into
-   * the {@code predicate} function and waits for {@code predicate(webSocketFrame)} to return a truthy value. Will throw an
-   * error if the WebSocket or Page is closed before the frame is received.
+   * Performs action and waits for a frame to be received. If predicate is provided, it passes {@code WebSocketFrame} value
+   * into the {@code predicate} function and waits for {@code predicate(webSocketFrame)} to return a truthy value. Will throw
+   * an error if the WebSocket or Page is closed before the frame is received.
    *
    * @param callback Callback that performs the action triggering the event.
    * @since v1.10
@@ -146,9 +146,9 @@ public interface WebSocket {
     return waitForFrameReceived(null, callback);
   }
   /**
-   * Performs action and waits for a frame to be sent. If predicate is provided, it passes {@code WebSocketFrame} value into
-   * the {@code predicate} function and waits for {@code predicate(webSocketFrame)} to return a truthy value. Will throw an
-   * error if the WebSocket or Page is closed before the frame is received.
+   * Performs action and waits for a frame to be received. If predicate is provided, it passes {@code WebSocketFrame} value
+   * into the {@code predicate} function and waits for {@code predicate(webSocketFrame)} to return a truthy value. Will throw
+   * an error if the WebSocket or Page is closed before the frame is received.
    *
    * @param callback Callback that performs the action triggering the event.
    * @since v1.10

@@ -113,8 +113,22 @@ public class TestGeolocation {
     Page page = context.newPage();
     page.navigate(server.EMPTY_PAGE);
 
-    Object geolocation = page.evaluate(GET_CURRENT_POSITION);
-    assertEquals(mapOf("latitude", 10, "longitude", 10), geolocation);
+    String getGeolocation = "() => new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(position => {\n" +
+      "  resolve({ latitude: position.coords.latitude, longitude: position.coords.longitude });\n" +
+      "}, error => reject(new Error(error.message)), { timeout: 5000 }))";
+    assertEquals(mapOf("latitude", 10, "longitude", 10), page.evaluate(getGeolocation));
+    page.evaluate("async url => {\n" +
+      "  const iframe = document.createElement('iframe');\n" +
+      "  iframe.allow = 'geolocation';\n" +
+      "  iframe.src = url;\n" +
+      "  document.body.appendChild(iframe);\n" +
+      "  await new Promise(resolve => iframe.onload = resolve);\n" +
+      "}", server.CROSS_PROCESS_PREFIX + "/empty.html");
+    assertEquals(mapOf("latitude", 10, "longitude", 10), page.frames().get(1).evaluate(getGeolocation));
+    context.setGeolocation(new Geolocation(20, 20));
+    assertEquals(mapOf("latitude", 20, "longitude", 20), page.frames().get(1).evaluate(getGeolocation));
+    page.locator("iframe").evaluate("iframe => iframe.remove()");
+    assertEquals(mapOf("latitude", 20, "longitude", 20), page.evaluate(getGeolocation));
     context.close();
   }
 
