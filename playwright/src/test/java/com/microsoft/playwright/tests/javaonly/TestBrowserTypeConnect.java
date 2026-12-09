@@ -17,10 +17,14 @@
 package com.microsoft.playwright.tests.javaonly;
 
 import com.microsoft.playwright.*;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 
 import com.microsoft.playwright.fixtures.Fixture;
 import com.microsoft.playwright.fixtures.PlaywrightTest;
 import com.microsoft.playwright.fixtures.Scope;
+import com.microsoft.playwright.fixtures.TestServer;
+import com.microsoft.playwright.options.ConnectLaunchOptions;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -29,6 +33,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
@@ -52,6 +57,31 @@ public class TestBrowserTypeConnect {
 
   void shouldHandleExceptionsDuringConnect() {
     // This is an implementation detail test
+  }
+
+  @PlaywrightTest
+  void shouldSerializeConnectLaunchOptionsWithoutMutatingHeaders(BrowserType browserType, TestServer server) throws Exception {
+    BrowserType.ConnectOptions options = new BrowserType.ConnectOptions()
+      .setLaunchOptions(new ConnectLaunchOptions().setArgs(asList("--name=\u00e9\ud83d\ude00"))
+        .setDownloadsPath(Paths.get("downloads-\u00e9")).setIgnoreAllDefaultArgs(true));
+    CompletableFuture<TestServer.Request> request = server.waitForWebSocketConnectionRequest();
+    server.onceWebSocketConnection(ws -> ws.close());
+    assertThrows(PlaywrightException.class, () -> browserType.connect("ws://localhost:" + server.PORT + "/ws", options));
+    String header = request.get().headers.get("x-playwright-launch-options");
+    assertTrue(header.chars().allMatch(c -> c < 0x7f));
+    JsonObject launchOptions = JsonParser.parseString(header).getAsJsonObject();
+    assertEquals("--name=\u00e9\ud83d\ude00", launchOptions.getAsJsonArray("args").get(0).getAsString());
+    assertEquals("downloads-\u00e9", launchOptions.get("downloadsPath").getAsString());
+    assertTrue(launchOptions.get("ignoreAllDefaultArgs").getAsBoolean());
+    assertNull(options.headers);
+
+    Map<String, String> headers = Collections.singletonMap("x-playwright-launch-options", "{\"headless\":true}");
+    options.setHeaders(headers);
+    CompletableFuture<TestServer.Request> overriddenRequest = server.waitForWebSocketConnectionRequest();
+    server.onceWebSocketConnection(ws -> ws.close());
+    assertThrows(PlaywrightException.class, () -> browserType.connect("ws://localhost:" + server.PORT + "/ws", options));
+    assertEquals(headers.get("x-playwright-launch-options"), overriddenRequest.get().headers.get("x-playwright-launch-options"));
+    assertSame(headers, options.headers);
   }
 
   @PlaywrightTest

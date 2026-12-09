@@ -58,6 +58,7 @@ import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -1387,8 +1388,42 @@ public class TestHar {
       assertEquals("application/json", entry.getAsJsonObject("request").getAsJsonObject("postData").get("mimeType").getAsString());
     }
 
-    // HA-066 should record a HAR with resourcesDir: not ported, see upstream_not_ported.txt.
-    // HA-067 should reject resourcesDir together with a .zip har file: not ported, see upstream_not_ported.txt.
+    @PlaywrightTest
+    @DisplayName("HA-066 should record a HAR with resourcesDir")
+    void shouldRecordAHarWithResourcesDir(ContextFactory contextFactory, TestServer server, TestInfo testInfo) throws IOException {
+      BrowserContext context = contextFactory.newContext();
+      Path harPath = testInfo.outputPath("tracing.har");
+      Path resourcesDir = testInfo.outputPath("har-resources");
+      Path cwd = Paths.get("").toAbsolutePath();
+      context.tracing().startHar(cwd.relativize(harPath), new Tracing.StartHarOptions()
+        .setContent(HarContentPolicy.ATTACH).setResourcesDir(cwd.relativize(resourcesDir)));
+      Page page = context.newPage();
+      page.navigate(server.PREFIX + "/one-style.html");
+      context.tracing().stopHar();
+      context.close();
+
+      JsonObject log = readLog(harPath);
+      JsonObject styleEntry = findEntry(log, "/one-style.css");
+      String file = styleEntry.getAsJsonObject("response").getAsJsonObject("content").get("_file").getAsString();
+      assertFalse(file.isEmpty());
+      Path resourcePath = harPath.getParent().resolve(file).normalize();
+      assertTrue(resourcePath.startsWith(resourcesDir));
+      assertTrue(Files.exists(resourcePath));
+      assertTrue(new String(Files.readAllBytes(resourcePath), StandardCharsets.UTF_8).contains("pink"));
+    }
+
+    @PlaywrightTest
+    @DisplayName("HA-067 should reject resourcesDir together with a .zip har file")
+    void shouldRejectResourcesDirTogetherWithAZipHarFile(ContextFactory contextFactory, TestInfo testInfo) {
+      BrowserContext context = contextFactory.newContext();
+      Path harPath = testInfo.outputPath("tracing.har.zip");
+      Path resourcesDir = testInfo.outputPath("har-resources");
+      PlaywrightException error = assertThrows(PlaywrightException.class,
+        () -> context.tracing().startHar(harPath, new Tracing.StartHarOptions()
+          .setContent(HarContentPolicy.ATTACH).setResourcesDir(resourcesDir)));
+      assertTrue(error.getMessage().contains("resourcesDir option is not compatible with a .zip har file"));
+      context.close();
+    }
   }
 
   private static JsonElement json(String text) {

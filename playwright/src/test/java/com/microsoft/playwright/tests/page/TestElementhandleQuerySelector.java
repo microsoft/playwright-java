@@ -19,6 +19,8 @@ package com.microsoft.playwright.tests.page;
 
 import com.microsoft.playwright.ElementHandle;
 import com.microsoft.playwright.Page;
+import com.microsoft.playwright.fixtures.BrowserName;
+import com.microsoft.playwright.fixtures.DisabledOnBrowser;
 import com.microsoft.playwright.fixtures.PlaywrightTest;
 import com.microsoft.playwright.fixtures.TestServer;
 import com.microsoft.playwright.options.LoadState;
@@ -58,6 +60,7 @@ public class TestElementhandleQuerySelector {
 
   @PlaywrightTest
   @DisplayName("EH-069 should work for adopted elements")
+  @DisabledOnBrowser(value = BrowserName.CHROMIUM, reason = "fixme: https://issues.chromium.org/u/1/issues/513824372")
   void shouldWorkForAdoptedElements(Page page, TestServer server) {
     page.navigate(server.EMPTY_PAGE);
     Page popup = page.waitForPopup(() -> page.evaluate("url => window['__popup'] = window.open(url)", server.EMPTY_PAGE));

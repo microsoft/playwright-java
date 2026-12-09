@@ -982,4 +982,26 @@ public class TestPageAriaSnapshot {
         "      - button \"Inside\"\n" +
         "  ");
   }
+
+  @PlaywrightTest
+  @DisplayName("AR-173 should snapshot option and optgroup with label attribute")
+  void shouldSnapshotOptionAndOptgroupWithLabelAttribute(Page page) {
+    page.setContent("\n" +
+      "    <select size=3>\n" +
+      "      <optgroup label=\"Sizes\">\n" +
+      "        <option label=\"Small\">S - small size</option>\n" +
+      "        <option label=\"\">Medium</option>\n" +
+      "        <option>Large</option>\n" +
+      "      </optgroup>\n" +
+      "    </select>\n" +
+      "  ");
+
+    checkAndMatchSnapshot(page.locator("body"), "\n" +
+      "    - listbox:\n" +
+      "      - group \"Sizes\":\n" +
+      "        - option \"Small\"\n" +
+      "        - option \"Medium\"\n" +
+      "        - option \"Large\"\n" +
+      "  ");
+  }
 }

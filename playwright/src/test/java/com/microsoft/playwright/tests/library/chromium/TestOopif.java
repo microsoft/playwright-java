@@ -499,6 +499,8 @@ public class TestOopif {
 
     Browser browser = browserType.connectOverCDP("http://localhost:" + cdpPort);
     Page page = browser.contexts().get(0).pages().get(0);
+    // Oopif frames are reported asynchronously.
+    page.waitForCondition(() -> page.frames().size() >= 2);
     assertEquals(2, page.frames().size());
     assertOOPIFCount(browser, 1);
     assertEquals(server.CROSS_PROCESS_PREFIX + "/grid.html", page.frames().get(1).evaluate("() => '' + location.href"));
@@ -538,6 +540,8 @@ public class TestOopif {
     Browser browser = browserType.connectOverCDP("http://localhost:" + cdpPort);
     assertOOPIFCount(browser, 2);
     Page page = browser.contexts().get(0).pages().get(0);
+    // Oopif frames are reported asynchronously.
+    page.waitForCondition(() -> page.frames().size() >= 4);
 
     List<String> expectedTree = Arrays.asList(
       server.PREFIX + "/nested-top.html",
@@ -554,6 +558,25 @@ public class TestOopif {
 
     browser.close();
     hostBrowser.close();
+  }
+
+  @PlaywrightTest
+  @DisplayName("OO-030 should detach an oopif that was removed right after it went cross-process")
+  void shouldDetachAnOopifThatWasRemovedRightAfterItWentCrossProcess(Page page, TestServer server) {
+    assumeFalse("frozen".equals(System.getenv("PW_CLOCK")), "The page waits for timers and measures real time.");
+    page.navigate(server.EMPTY_PAGE);
+    page.evaluate("async url => {\n" +
+      "  for (let delay = 0; delay < 20; delay += 0.5) {\n" +
+      "    const iframe = document.createElement('iframe');\n" +
+      "    iframe.src = url;\n" +
+      "    document.body.appendChild(iframe);\n" +
+      "    await new Promise(f => setTimeout(f, 0));\n" +
+      "    const start = performance.now();\n" +
+      "    while (performance.now() - start < delay) {}\n" +
+      "    iframe.remove();\n" +
+      "  }\n" +
+      "}", server.CROSS_PROCESS_PREFIX + "/grid.html");
+    page.waitForCondition(() -> page.frames().size() == 1);
   }
 
   private static List<String> dumpFrames(Frame frame, String indent) {

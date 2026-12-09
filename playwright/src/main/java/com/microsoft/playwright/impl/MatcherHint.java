@@ -48,6 +48,9 @@ class MatcherHint {
   }
 
   static String printReceivedStringContainExpectedSubstring(String received, int start, int length) {
+    if (start == -1) {
+      return printReceived(received);
+    }
     return "\"" +
       printSubstring(slice(received, 0, start)) +
       printSubstring(slice(received, start, start + length)) +

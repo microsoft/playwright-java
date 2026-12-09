@@ -21,12 +21,15 @@ import com.microsoft.playwright.impl.protocol.*;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.microsoft.playwright.CDPSession;
+import com.microsoft.playwright.options.CDPEvent;
 
 import java.util.function.Consumer;
 
 public class CDPSessionImpl extends ChannelOwner implements CDPSession {
 
   final CDPSessionChannel channel = new CDPSessionChannel(this);
+  // java: typed handlers use a separate event name to preserve the raw on("event") JSON payload.
+  private static final String TYPED_EVENT = "cdpEvent";
 
   // java: from is not ported, generated results already hold the impl object.
 
@@ -46,6 +49,7 @@ public class CDPSessionImpl extends ChannelOwner implements CDPSession {
       }
       emit(method, params);
       emit("event", parameters);
+      emit(TYPED_EVENT, new CDPEvent(method).setParams(params));
     } else if ("close".equals(event)) {
       emit(Events.CDPSession.CLOSE, this);
     }
@@ -92,6 +96,16 @@ public class CDPSessionImpl extends ChannelOwner implements CDPSession {
   @Override
   public void offClose(Consumer<CDPSession> handler) {
     off(Events.CDPSession.CLOSE, handler);
+  }
+
+  @Override
+  public void onEvent(Consumer<CDPEvent> handler) {
+    on(TYPED_EVENT, handler);
+  }
+
+  @Override
+  public void offEvent(Consumer<CDPEvent> handler) {
+    off(TYPED_EVENT, handler);
   }
 
   public JsonObject send(String method) {

@@ -22,6 +22,7 @@ import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.microsoft.playwright.fixtures.EnabledOnBrowser;
 import com.microsoft.playwright.fixtures.PlaywrightTest;
+import com.microsoft.playwright.options.CDPEvent;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -32,6 +33,31 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @EnabledOnBrowser(value = CHROMIUM, reason = "Chrome Devtools Protocol supported by chromium only")
 public class TestBrowserContextCDPSession {
+
+  @PlaywrightTest
+  void shouldSupportTypedEventHandlersAlongsideRawHandlers(Page page) {
+    CDPSession session = page.context().newCDPSession(page);
+    session.send("Runtime.enable");
+    List<CDPEvent> events = new ArrayList<>();
+    List<JsonObject> rawEvents = new ArrayList<>();
+    Consumer<CDPEvent> listener = events::add;
+    session.onEvent(listener);
+    session.on("event", rawEvents::add);
+
+    page.evaluate("console.log('typed event')");
+    CDPEvent event = events.stream()
+      .filter(e -> "Runtime.consoleAPICalled".equals(e.method))
+      .findFirst().orElseThrow(AssertionError::new);
+    assertEquals("typed event", event.params.getAsJsonArray("args").get(0).getAsJsonObject().get("value").getAsString());
+    assertTrue(rawEvents.stream().anyMatch(e -> "Runtime.consoleAPICalled".equals(e.get("method").getAsString())));
+
+    session.offEvent(listener);
+    events.clear();
+    rawEvents.clear();
+    page.evaluate("console.log('raw event')");
+    assertTrue(events.isEmpty());
+    assertTrue(rawEvents.stream().anyMatch(e -> "Runtime.consoleAPICalled".equals(e.get("method").getAsString())));
+  }
 
   @PlaywrightTest
   void shouldRespectTimeoutOption(Page page) {

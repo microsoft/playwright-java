@@ -36,7 +36,7 @@ public class TestLocatorIsVisible {
   @PlaywrightTest
   @DisplayName("LO-115 isVisible and isHidden should work")
   void isVisibleAndIsHiddenShouldWork(Page page) {
-    page.setContent("<div>Hi</div><span></span>");
+    page.setContent("<div>Hi</div><span></span><form><input name=\"checkVisibility\"></form>");
 
     Locator div = page.locator("div");
     assertEquals(true, div.isVisible());
@@ -52,6 +52,8 @@ public class TestLocatorIsVisible {
 
     assertEquals(false, page.isVisible("no-such-element"));
     assertEquals(true, page.isHidden("no-such-element"));
+
+    assertTrue(page.locator("form").isVisible());
   }
 
   @PlaywrightTest

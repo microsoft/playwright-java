@@ -24,6 +24,7 @@ import com.microsoft.playwright.Screencast;
 import com.microsoft.playwright.ScreencastFrame;
 
 import java.nio.file.Path;
+import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -87,7 +88,15 @@ class ScreencastImpl implements Screencast {
     params.fps = options.fps;
     params.sendFrames = options.onFrame != null;
     params.record = options.path != null;
-    PageScreencastStartResult result = page.channel.screencastStart(params, NO_TIMEOUT);
+    params.format = options.path != null && options.path.toString().toLowerCase(Locale.ROOT).endsWith(".mp4") ? "mp4" : null;
+    PageScreencastStartResult result;
+    try {
+      result = page.channel.screencastStart(params, NO_TIMEOUT);
+    } catch (RuntimeException e) {
+      started = false;
+      onFrame = null;
+      throw e;
+    }
     if (result.artifact != null) {
       artifact = result.artifact;
       savePath = options.path;

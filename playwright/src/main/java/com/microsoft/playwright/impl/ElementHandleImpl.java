@@ -276,7 +276,7 @@ public class ElementHandleImpl extends JSHandleImpl implements ElementHandle {
     if (options == null) {
       options = new SetInputFilesOptions();
     }
-    FrameImpl frame = ownerFrame();
+    FrameImpl frame = wrapApiCall(() -> ownerFrame(), null, true);
     if (frame == null) {
       throw new PlaywrightException("Cannot set input files to detached element");
     }

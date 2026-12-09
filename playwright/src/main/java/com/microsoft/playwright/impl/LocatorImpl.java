@@ -532,14 +532,15 @@ class LocatorImpl implements Locator {
     return frame.channel.ariaSnapshot(params, frame.timeout(options.timeout)).snapshot;
   }
 
-  // java: the options are those of ariaSnapshot(), the AriaSnapshotJSON result is a Gson JsonElement.
-  JsonElement ariaSnapshotJSON(AriaSnapshotOptions options) {
+  @Override
+  public String ariaSnapshotJSON(AriaSnapshotJSONOptions options) {
     if (options == null)
-      options = new AriaSnapshotOptions();
+      options = new AriaSnapshotJSONOptions();
     FrameAriaSnapshotJSONParams params = Utils.toProtocol(options, FrameAriaSnapshotJSONParams.class);
     params.selector = selector;
     FrameAriaSnapshotJSONResult result = frame.channel.ariaSnapshotJSON(params, frame.timeout(options.timeout));
-    return result.snapshot;
+    // java: the Java API returns the JSON as a string.
+    return result.snapshot.toString();
   }
 
   @Override

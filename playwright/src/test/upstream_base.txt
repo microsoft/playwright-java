@@ -5,4 +5,4 @@
 #   git log <commit>..main --oneline -- tests/page tests/library tests/registry.md
 #   git diff <commit>..main -- tests/page tests/library tests/registry.md
 # and move this line forward together with the registry copy and the ports.
-a804c193562095b0da20e5d4679fa87e4c8e5563 2026-11-27 docs(python): fix async/sync mistakes in Python code snippets (#44410)
+549ddbf7f6728340a32ffc88f4bbd8e3fca47b00 2026-12-08 fix(client-certificates): validate server certificates of all origins (#44618)

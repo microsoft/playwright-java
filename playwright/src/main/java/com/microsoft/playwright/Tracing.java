@@ -196,6 +196,11 @@ public interface Tracing {
      */
     public @Nullable HarMode mode;
     /**
+     * Only used together with {@code content: 'attach'}. When set, response bodies are placed in this directory instead of
+     * next to the HAR file. Not compatible with a {@code .zip} HAR file.
+     */
+    public @Nullable Path resourcesDir;
+    /**
      * A glob or regex pattern to filter requests that are stored in the HAR. Defaults to none.
      */
     public @Nullable Object urlFilter;
@@ -217,6 +222,14 @@ public interface Tracing {
      */
     public StartHarOptions setMode(HarMode mode) {
       this.mode = mode;
+      return this;
+    }
+    /**
+     * Only used together with {@code content: 'attach'}. When set, response bodies are placed in this directory instead of
+     * next to the HAR file. Not compatible with a {@code .zip} HAR file.
+     */
+    public StartHarOptions setResourcesDir(Path resourcesDir) {
+      this.resourcesDir = resourcesDir;
       return this;
     }
     /**

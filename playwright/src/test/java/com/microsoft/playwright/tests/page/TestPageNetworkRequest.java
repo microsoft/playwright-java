@@ -549,6 +549,19 @@ public class TestPageNetworkRequest {
   }
 
   @PlaywrightTest
+  @DisplayName("NE-146 should report cookie header when a route that does not match is registered")
+  @DisabledOnBrowser(value = BrowserName.WEBKIT, reason = "fail: WebKit reports the provisional headers, without cookies, when a route is registered")
+  void shouldReportCookieHeaderWhenARouteThatDoesNotMatchIsRegistered(Page page, TestServer server) throws Exception {
+    page.navigate(server.EMPTY_PAGE);
+    page.evaluate("() => document.cookie = 'myCookie=myValue'");
+    page.route("**/never-match", route -> route.resume());
+    CompletableFuture<TestServer.Request> serverRequest = server.waitForRequest("/empty.html");
+    Response response = page.navigate(server.EMPTY_PAGE);
+    assertEquals("myCookie=myValue", serverRequest.get().headers.get("cookie"));
+    assertEquals("myCookie=myValue", response.request().allHeaders().get("cookie"));
+  }
+
+  @PlaywrightTest
   @DisplayName("NE-027 should not allow to access frame on popup main request")
   void shouldNotAllowToAccessFrameOnPopupMainRequest(Page page, TestServer server) throws Exception {
     page.setContent("<a target=_blank href=\"" + server.EMPTY_PAGE + "\">click me</a>");

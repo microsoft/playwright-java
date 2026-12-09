@@ -17,6 +17,7 @@
 
 package com.microsoft.playwright.tests.page;
 
+import com.google.gson.Gson;
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.ElementHandle;
 import com.microsoft.playwright.Frame;
@@ -329,6 +330,16 @@ public class TestPageEvaluate {
   }
 
   @PlaywrightTest
+  @DisplayName("EV-138 should pass a deeply nested argument")
+  void shouldPassADeeplyNestedArgument(Page page) {
+    Object argument = 0;
+    for (int i = 0; i < 100; i++) {
+      argument = mapOf("children", asList(argument));
+    }
+    assertEquals(new Gson().toJson(argument), page.evaluate("value => JSON.stringify(value)", argument));
+  }
+
+  @PlaywrightTest
   @DisplayName("EV-033 should return NaN")
   void shouldReturnNaN(Page page) {
     Object result = page.evaluate("() => NaN");
@@ -501,6 +512,8 @@ public class TestPageEvaluate {
   @DisplayName("EV-047 should return undefined for non-serializable objects")
   void shouldReturnUndefinedForNonSerializableObjects(Page page) {
     assertNull(page.evaluate("() => function() {}"));
+    assertEquals(asList(null, 1), page.evaluate("() => [function() {}, 1]"));
+    assertEquals(mapOf("f", null, "n", 1), page.evaluate("() => ({ f: function() {}, n: 1 })"));
   }
 
   @PlaywrightTest
@@ -531,7 +544,7 @@ public class TestPageEvaluate {
       "    for (let i = 0; i < depth; i++)\n" +
       "      node = { child: node };\n" +
       "    return node;\n" +
-      "  }", 200));
+      "  }", 400));
     assertTrue(error.getMessage().contains("Cannot serialize result: object reference chain is too long."));
   }
 

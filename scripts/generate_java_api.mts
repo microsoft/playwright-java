@@ -127,7 +127,7 @@ const BROWSER_CHANNEL_OPTIONS = ['BrowserType.launch.options.channel', 'BrowserT
 // The imports of a generated interface, in the order of the output. When a roll brings in an
 // interface that uses one of these types, add the interface to the list.
 const INTERFACE_IMPORTS: [imports: string[], interfaces: string[]][] = [
-  [['com.microsoft.playwright.options.*'], ['Page', 'Request', 'Response', 'APIRequestContext', 'APIRequest', 'APIResponse', 'FileChooser', 'Frame', 'FrameLocator', 'ElementHandle', 'Locator', 'Browser', 'BrowserContext', 'BrowserType', 'Mouse', 'Keyboard', 'Tracing', 'Video', 'Debugger', 'Screencast', 'WebError', 'Credentials', 'WebStorage', 'WebMCP']],
+  [['com.microsoft.playwright.options.*'], ['Page', 'Request', 'Response', 'APIRequestContext', 'APIRequest', 'APIResponse', 'FileChooser', 'Frame', 'FrameLocator', 'ElementHandle', 'Locator', 'Browser', 'BrowserContext', 'BrowserType', 'Mouse', 'Keyboard', 'Tracing', 'Video', 'Debugger', 'Screencast', 'WebError', 'Credentials', 'WebStorage', 'WebMCP', 'CDPSession']],
   [['java.io.InputStream'], ['Download']],
   [['java.nio.file.Path'], ['Page', 'Frame', 'ElementHandle', 'Locator', 'FormData', 'APIRequest', 'APIRequestContext', 'FileChooser', 'Browser', 'BrowserContext', 'BrowserType', 'Download', 'Route', 'Selectors', 'Tracing', 'Video', 'Screencast']],
   [['java.util.Date'], ['Clock']],
@@ -149,9 +149,11 @@ const INTERFACE_IMPORTS: [imports: string[], interfaces: string[]][] = [
     'com.microsoft.playwright.impl.PageAssertionsImpl',
   ], ['PlaywrightAssertions']],
 ];
-const CUSTOM_CLASS_IMPORTS: Record<string, string> = {
-  ClientCertificate: 'java.nio.file.Path',
-  DropPayload: 'java.util.Map',
+const CUSTOM_CLASS_IMPORTS: Record<string, string[]> = {
+  CDPEvent: ['com.google.gson.JsonObject'],
+  ClientCertificate: ['java.nio.file.Path'],
+  ConnectLaunchOptions: ['java.nio.file.Path', 'java.util.*'],
+  DropPayload: ['java.util.Map'],
 };
 
 // The static methods with a body. The key is the path of the method. A method with overloads
@@ -881,8 +883,8 @@ class CustomClass extends TypeDefinition {
   }
 
   writeTo(output: string[], offset: string) {
-    if (CUSTOM_CLASS_IMPORTS[this.name])
-      output.push(`import ${CUSTOM_CLASS_IMPORTS[this.name]};`, '');
+    for (const name of CUSTOM_CLASS_IMPORTS[this.name] || [])
+      output.push(`import ${name};`, '');
     // A class nested in an interface is public without the modifier.
     const access = offset ? '' : 'public ';
     output.push(`${offset}${access}class ${this.name} {`);

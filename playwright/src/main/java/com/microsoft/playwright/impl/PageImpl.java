@@ -589,17 +589,20 @@ public class PageImpl extends ChannelOwner implements Page {
 
   @Override
   public void removeLocatorHandler(Locator locator) {
-    for (Map.Entry<Integer, LocatorHandler> entry : new ArrayList<>(locatorHandlers.entrySet())) {
-      if (entry.getValue().locator.equals(locator)) {
-        locatorHandlers.remove(entry.getKey());
-        PageUnregisterLocatorHandlerParams params = new PageUnregisterLocatorHandlerParams();
-        params.uid = entry.getKey();
-        try {
-          channel.unregisterLocatorHandler(params, NO_TIMEOUT);
-        } catch (PlaywrightException e) {
+    wrapApiCall(() -> {
+      for (Map.Entry<Integer, LocatorHandler> entry : new ArrayList<>(locatorHandlers.entrySet())) {
+        if (entry.getValue().locator.equals(locator)) {
+          locatorHandlers.remove(entry.getKey());
+          PageUnregisterLocatorHandlerParams params = new PageUnregisterLocatorHandlerParams();
+          params.uid = entry.getKey();
+          try {
+            channel.unregisterLocatorHandler(params, NO_TIMEOUT);
+          } catch (PlaywrightException e) {
+          }
         }
       }
-    }
+      return null;
+    }, null, false);
   }
 
   @Override
@@ -1189,11 +1192,10 @@ public class PageImpl extends ChannelOwner implements Page {
     return pageErrors(null);
   }
 
-  // java: the Java API returns the errors as strings, not as parsed Error objects; options is its filter, the
-  // public pageErrors() passes none.
-  List<String> pageErrors(String filter) {
-    PagePageErrorsParams params = new PagePageErrorsParams();
-    params.filter = filter;
+  // java: the Java API returns the errors as strings, not as parsed Error objects.
+  @Override
+  public List<String> pageErrors(PageErrorsOptions options) {
+    PagePageErrorsParams params = toProtocol(options, PagePageErrorsParams.class);
     PagePageErrorsResult result = channel.pageErrors(params, NO_TIMEOUT);
     List<String> errors = new ArrayList<>();
     for (SerializedError error : result.errors) {
@@ -1509,17 +1511,18 @@ public class PageImpl extends ChannelOwner implements Page {
     return mainFrame().channel.ariaSnapshot(params, timeoutSettings.timeout(options.timeout)).snapshot;
   }
 
-  // java: the AriaSnapshotJSON result is parsed JSON, a JsonElement.
-  JsonElement ariaSnapshotJSON(AriaSnapshotOptions options) {
+  @Override
+  public String ariaSnapshotJSON(AriaSnapshotJSONOptions options) {
     if (options == null) {
-      options = new AriaSnapshotOptions();
+      options = new AriaSnapshotJSONOptions();
     }
     FrameAriaSnapshotJSONParams params = new FrameAriaSnapshotJSONParams();
     // java: the AriaSnapshotMode enum is sent as its lower-case protocol string.
     params.mode = options.mode == null ? null : options.mode.toString().toLowerCase();
     params.depth = options.depth;
     params.boxes = options.boxes;
-    return mainFrame().channel.ariaSnapshotJSON(params, timeoutSettings.timeout(options.timeout)).snapshot;
+    // java: the Java API returns the JSON as a string.
+    return mainFrame().channel.ariaSnapshotJSON(params, timeoutSettings.timeout(options.timeout)).snapshot.toString();
   }
 
   void setDockTile(byte[] image) {

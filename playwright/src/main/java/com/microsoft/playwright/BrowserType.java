@@ -69,6 +69,12 @@ public interface BrowserType {
      */
     public @Nullable Map<String, String> headers;
     /**
+     * Options used to launch the browser. These options have the same meaning as the options of {@link
+     * com.microsoft.playwright.BrowserType#launch BrowserType.launch()}. Only applies when the server launches a browser for
+     * each connection. The server ignores the options that it does not allow.
+     */
+    public @Nullable ConnectLaunchOptions launchOptions;
+    /**
      * Slows down Playwright operations by the specified amount of milliseconds. Useful so that you can see what is going on.
      * Defaults to 0.
      */
@@ -109,6 +115,15 @@ public interface BrowserType {
       return this;
     }
     /**
+     * Options used to launch the browser. These options have the same meaning as the options of {@link
+     * com.microsoft.playwright.BrowserType#launch BrowserType.launch()}. Only applies when the server launches a browser for
+     * each connection. The server ignores the options that it does not allow.
+     */
+    public ConnectOptions setLaunchOptions(ConnectLaunchOptions launchOptions) {
+      this.launchOptions = launchOptions;
+      return this;
+    }
+    /**
      * Slows down Playwright operations by the specified amount of milliseconds. Useful so that you can see what is going on.
      * Defaults to 0.
      */
@@ -144,6 +159,8 @@ public interface BrowserType {
      * <li> {@code x-playwright-extension-tab-group-color} - the color of the tab group: {@code green}, {@code blue}, {@code
      * purple}, {@code orange}, {@code pink}, {@code cyan}, {@code yellow} or {@code red}.</li>
      * <li> {@code x-playwright-extension-background} - pass {@code true} to keep the tabs from becoming active.</li>
+     * <li> {@code x-playwright-extension-close-tabs-on-disconnect} - pass {@code true} to close the tabs of the connection when the
+     * client disconnects. This includes the tabs that the user picked for the connection.</li>
      * </ul>
      */
     public @Nullable Map<String, String> headers;
@@ -154,11 +171,11 @@ public interface BrowserType {
     public @Nullable Boolean isLocal;
     /**
      * When true, Playwright will not apply its default overrides to the existing default browser context. Specifically, {@code
-     * acceptDownloads} and font families are left at the browser's settings, focus emulation is not enabled, and media
-     * emulation options (such as {@code colorScheme}, {@code reducedMotion}, {@code forcedColors}, and {@code contrast}) are
-     * not applied. Useful when attaching to a user's daily-driver browser where these overrides would interfere with existing
-     * browser state. New contexts created via {@link com.microsoft.playwright.Browser#newContext Browser.newContext()} are not
-     * affected. Defaults to {@code false}.
+     * acceptDownloads} and font families are left at the browser's settings, and media emulation options (such as {@code
+     * colorScheme}, {@code reducedMotion}, {@code forcedColors}, and {@code contrast}) are not applied. Useful when attaching
+     * to a user's daily-driver browser where these overrides would interfere with existing browser state. New contexts created
+     * via {@link com.microsoft.playwright.Browser#newContext Browser.newContext()} are not affected. Defaults to {@code
+     * false}.
      */
     public @Nullable Boolean noDefaults;
     /**
@@ -194,6 +211,8 @@ public interface BrowserType {
      * <li> {@code x-playwright-extension-tab-group-color} - the color of the tab group: {@code green}, {@code blue}, {@code
      * purple}, {@code orange}, {@code pink}, {@code cyan}, {@code yellow} or {@code red}.</li>
      * <li> {@code x-playwright-extension-background} - pass {@code true} to keep the tabs from becoming active.</li>
+     * <li> {@code x-playwright-extension-close-tabs-on-disconnect} - pass {@code true} to close the tabs of the connection when the
+     * client disconnects. This includes the tabs that the user picked for the connection.</li>
      * </ul>
      */
     public ConnectOverCDPOptions setHeaders(Map<String, String> headers) {
@@ -210,11 +229,11 @@ public interface BrowserType {
     }
     /**
      * When true, Playwright will not apply its default overrides to the existing default browser context. Specifically, {@code
-     * acceptDownloads} and font families are left at the browser's settings, focus emulation is not enabled, and media
-     * emulation options (such as {@code colorScheme}, {@code reducedMotion}, {@code forcedColors}, and {@code contrast}) are
-     * not applied. Useful when attaching to a user's daily-driver browser where these overrides would interfere with existing
-     * browser state. New contexts created via {@link com.microsoft.playwright.Browser#newContext Browser.newContext()} are not
-     * affected. Defaults to {@code false}.
+     * acceptDownloads} and font families are left at the browser's settings, and media emulation options (such as {@code
+     * colorScheme}, {@code reducedMotion}, {@code forcedColors}, and {@code contrast}) are not applied. Useful when attaching
+     * to a user's daily-driver browser where these overrides would interfere with existing browser state. New contexts created
+     * via {@link com.microsoft.playwright.Browser#newContext Browser.newContext()} are not affected. Defaults to {@code
+     * false}.
      */
     public ConnectOverCDPOptions setNoDefaults(boolean noDefaults) {
       this.noDefaults = noDefaults;

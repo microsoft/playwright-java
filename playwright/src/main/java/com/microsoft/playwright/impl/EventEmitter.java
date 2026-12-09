@@ -37,7 +37,7 @@ class EventEmitter extends LoggingSupport {
   private Map<String, List<Consumer<?>>> events = new LinkedHashMap<>();
   private int eventsCount = 0;
   private Integer maxListeners = null;
-  // java: _pendingHandlers and _rejectionHandler are not ported, a Consumer returns no promise to track.
+  // java: _pendingHandlers and _ignoredHandlers are not ported, a Consumer returns no promise to track.
 
   // java: the constructor resets the _events of the prototype and aliases on/off to addListener/removeListener;
   // the Java fields start fresh and on/off are methods below.
@@ -172,15 +172,7 @@ class EventEmitter extends LoggingSupport {
   void removeAllListeners(String type, String behavior) {
     removeAllListenersImpl(type);
 
-    if ("wait".equals(behavior)) {
-      // java: _waitFor and the errors collected by _rejectionHandler are not ported, a Consumer leaves
-      // no pending promise behind.
-      return;
-    }
-
-    if ("ignoreErrors".equals(behavior)) {
-      // java: _rejectionHandler is not ported, a Consumer leaves no rejection to ignore.
-    }
+    // java: _pendingHandlersFor and _ignoredHandlers are not ported, a Consumer leaves no pending promise.
   }
 
   // java: _removeAllListeners; the Impl suffix avoids the clash with removeAllListeners(type).
@@ -219,7 +211,7 @@ class EventEmitter extends LoggingSupport {
     return eventsCount > 0 ? new ArrayList<>(events.keySet()) : new ArrayList<>();
   }
 
-  // java: _waitFor is not ported, a Consumer leaves no pending promise to wait for.
+  // java: _pendingHandlersFor is not ported, a Consumer leaves no pending promise to wait for.
 
   private List<Consumer<?>> listeners(EventEmitter target, String type, boolean unwrap) {
     List<Consumer<?>> listener = target.events.get(type);

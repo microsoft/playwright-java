@@ -30,11 +30,13 @@ import com.microsoft.playwright.fixtures.Env;
 import com.microsoft.playwright.fixtures.PlaywrightTest;
 import com.microsoft.playwright.fixtures.TestServer;
 import com.microsoft.playwright.options.BoundingBox;
+import com.microsoft.playwright.options.AriaRole;
 import org.junit.jupiter.api.DisplayName;
 
 import java.util.Arrays;
 import java.util.regex.Pattern;
 
+import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 import static com.microsoft.playwright.fixtures.Utils.attachFrame;
 import static com.microsoft.playwright.fixtures.Utils.mapOf;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -206,5 +208,16 @@ public class TestBrowsercontextPages {
         "}");
       assertEquals(mapOf("rangeCount", 1, "startOffset", 6, "endOffset", 11), range);
     }
+  }
+
+  @PlaywrightTest
+  @DisplayName("BC-089 should click in a page opened in the background")
+  void shouldClickInAPageOpenedInTheBackground(ContextFactory contextFactory) {
+    BrowserContext context = contextFactory.newContext();
+    context.newPage();
+    Page page = context.newPage(new BrowserContext.NewPageOptions().setBackground(true));
+    page.setContent("<button onclick=\"this.textContent = 'clicked'\">click me</button>");
+    page.getByRole(AriaRole.BUTTON).click();
+    assertThat(page.getByRole(AriaRole.BUTTON)).hasText("clicked");
   }
 }
