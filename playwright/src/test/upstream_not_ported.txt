@@ -60,8 +60,6 @@ EH-085      java: concurrent: page.evaluate while elementHandle.screenshot is pe
 EM-002      The media option is an enum in the Java API; the invalid value "bad" cannot be passed.
 EM-005      The colorScheme option is an enum in the Java API; the invalid value "bad" cannot be passed.
 EM-006      java: concurrent: page.emulateMedia while page.goto is pending
-# page/page-aria-snapshot-json
-page/page-aria-snapshot-json        page.ariaSnapshotJSON() and locator.ariaSnapshotJSON() are not in the Java API (docs: langs: js).
 # page/page-autowaiting-basic
 AW-010      Passes the server-side __testHookAfterPointerAction function as a click option; only the in-process Node.js client can pass it, and the protocol has no such parameter.
 # page/page-autowaiting-no-hang
@@ -98,7 +96,6 @@ CL-116      Passes the server-side __testHookBeforeHitTarget function as a click
 CL-121      Passes the server-side __testHookBeforePointerAction function as a click option; the Java API and the protocol have no such parameter.
 # page/page-event-console
 CM-003      Passes the ConsoleMessage to Node.js util.inspect, which prints it through the custom inspect function of the Node.js client.
-CM-020      page.pageErrors({ filter }) is not in the Java API; Page.pageErrors() has no options.
 # page/page-expose-function
 EF-006      Throws null from the exposed function; a Java callback can only throw an exception object, so there is no Java form of 'throw null'.
 # page/page-evaluate
@@ -373,8 +370,6 @@ SE-120      java: concurrent: page.evaluate while locator.click is pending
 SE-121      java: concurrent: page.evaluate while locator.click is pending
 SE-122      java: concurrent: page.goto while page.click is pending
 # library/browsercontext-credentials
-AU-002      browserContext.setHTTPCredentials() is JavaScript-only (docs: langs: js); it is not in the Java API.
-AU-003      browserContext.setHTTPCredentials() is JavaScript-only (docs: langs: js); it is not in the Java API.
 # library/browsercontext-basic
 BC-003      java: concurrent: browserContext.newPage while browserContext.newPage is pending
 BC-022      java: concurrent: locator.evaluate while locator.click is pending
@@ -650,8 +645,6 @@ FE-187      Passes __testHookLookup, a JavaScript function, as a request option 
 FE-099      Passes the params option as a URLSearchParams; the Java RequestOptions has setQueryParam(name, value) only, which sets one value per name.
 FE-100      Passes the params option as a string; the Java RequestOptions has setQueryParam(name, value) only.
 FE-101      Passes the params option as a string and as a URLSearchParams; the Java RequestOptions has setQueryParam(name, value) only.
-FE-119      browserContext.setHTTPCredentials() is JavaScript-only (docs langs: js); it is not in the Java API.
-FE-120      browserContext.setHTTPCredentials() is JavaScript-only (docs langs: js); it is not in the Java API.
 FE-158      TODO harness: needs formidable (a multipart/form-data parser for the request body of the test server).
 FE-159      TODO harness: needs a multipart/form-data parser (the test parses the request body with Node's Request.formData()).
 FE-160      TODO harness: needs formidable (a multipart/form-data parser for the request body of the test server).
@@ -659,9 +652,8 @@ FE-161      TODO harness: needs formidable (a multipart/form-data parser for the
 FE-164      Passes a function as the data option and checks the runtime type error; the Java setData() takes a String, a byte[] or an Object that is serialized to JSON, so there is no unsupported type.
 FE-168      TODO harness: needs the TestServer to notice that a client closed the connection while a route handler is still pending (the 'close' event of req.socket); the test hangs forever now.
 # library/har
+HA-115      Calls toImpl(context) to replace the server response's internalBody method and suspend it while stopHar is pending.
 HA-047      TODO harness: needs createHttp2Server (an HTTP/2 server over TLS, taken from the utils of the Node.js server).
-HA-066      tracing.startHar({ resourcesDir }) is not in the Java API: Tracing.StartHarOptions has no resourcesDir.
-HA-067      tracing.startHar({ resourcesDir }) is not in the Java API: Tracing.StartHarOptions has no resourcesDir.
 # library/firefox/launcher
 FF-004      Driver: page.setViewportSize() never returns in the bundled driver 1.64.1 when the firefoxUserPrefs layout.css.devPixelsPerPx is 1.1 (the fix of https://github.com/microsoft/playwright/issues/43028 is newer than the driver), so the test would hang the whole run instead of failing.
 # library/browsertype-connect
@@ -670,6 +662,13 @@ BT-056      java: concurrent: browser.close while page.goto is pending
 BT-057      java: concurrent: browser.close while page.waitForSelector is pending
 BT-070      java: concurrent: page.waitForNavigation while page.goto is pending
 BT-096      starts an in-process remote.PlaywrightServer of the Node.js package and reads its internal _dontReuseBrowsers.
+
+# Tests added by the roll to ed3aadffe09393dc4b8d271429f0e2628d508721.
+CR-047      TODO harness: needs toImpl (the server's main frame CDP session, which is the only session that can disable focus emulation).
+CR-048      browserContext.serviceWorkers() and the 'serviceworker' event are not in the Java API (docs langs: js, python).
+SC-040      TODO harness: needs videoPlayer to inspect the recorded frames.
+EF-029      java: concurrent: page.evaluate while page.exposeBinding is pending
+NA-099      java: concurrent: page.goto while page.goto is pending
 # library/browsercontext-add-init-script
 IS-031      browserContext.addInitScript(script, arg, { exposeFunctions }) exposes functions passed in arg; the arg parameter and the exposeFunctions option are JavaScript-only (docs: langs: js); the Java addInitScript() takes only a script string or a path.
 IS-032      browserContext.addInitScript(script, arg, { exposeFunctions }) exposes functions passed in arg; the arg parameter and the exposeFunctions option are JavaScript-only (docs: langs: js); the Java addInitScript() takes only a script string or a path.

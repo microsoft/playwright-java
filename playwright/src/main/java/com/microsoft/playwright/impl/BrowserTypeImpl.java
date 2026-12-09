@@ -28,6 +28,7 @@ import com.microsoft.playwright.impl.protocol.*;
 import java.lang.reflect.Field;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
@@ -159,7 +160,17 @@ public class BrowserTypeImpl extends ChannelOwner implements BrowserType {
   // java: _connect is connectImpl, connect(endpoint, options) is the public method; upstream's params is one
   // ConnectOptions object with the endpoint in it.
   BrowserImpl connectImpl(String endpoint, ConnectOptions params) {
-    // java: launchOptions is JS-only in docs/src/api/class-browsertype.md.
+    if (params.launchOptions != null) {
+      ConnectOptions connectParams = convertType(params, ConnectOptions.class);
+      connectParams.launchOptions = null;
+      connectParams.headers = new LinkedHashMap<>();
+      connectParams.headers.put("x-playwright-launch-options",
+        jsonStringifyForceASCII(toProtocol(params.launchOptions, BrowserTypeLaunchParams.class)));
+      if (params.headers != null) {
+        connectParams.headers.putAll(params.headers);
+      }
+      params = connectParams;
+    }
     BrowserImpl browser = Connect.connectToBrowser(playwright, name(), endpoint, params);
     browser.connectToBrowserType(this, new LaunchOptions(), null);
     return browser;
@@ -178,7 +189,7 @@ public class BrowserTypeImpl extends ChannelOwner implements BrowserType {
 
     BrowserTypeConnectOverCDPParams params = toProtocol(options, BrowserTypeConnectOverCDPParams.class);
     params.endpointURL = endpointURL;
-    BrowserTypeConnectOverCDPResult result = channel.connectOverCDP(params, new TimeoutSettings().timeout(options.timeout));
+    BrowserTypeConnectOverCDPResult result = channel.connectOverCDP(playwright.selectors.withSelectorOptions(params), new TimeoutSettings().timeout(options.timeout));
     return browserFromConnectResult(result);
   }
 
@@ -186,9 +197,7 @@ public class BrowserTypeImpl extends ChannelOwner implements BrowserType {
     BrowserImpl browser = result.browser;
     browser.connectToBrowserType(this, new LaunchOptions(), null);
     if (result.defaultContext != null) {
-      BrowserContextImpl context = result.defaultContext;
-      playwright.selectors.registerOnContext(context);
-      instrumentation.runAfterCreateBrowserContext(context);
+      instrumentation.runAfterCreateBrowserContext(result.defaultContext);
     }
     return browser;
   }
@@ -196,6 +205,22 @@ public class BrowserTypeImpl extends ChannelOwner implements BrowserType {
   // java: ignoreDefaultArgs and ignoreAllDefaultArgs are separate options and env is serialized as a name/value array.
   private static BrowserTypeLaunchParams toLaunchParams(LaunchOptions options) {
     return toProtocol(options, BrowserTypeLaunchParams.class);
+  }
+
+  // java: jsonStringifyForceASCII from packages/utils/ascii.ts.
+  private static String jsonStringifyForceASCII(Object object) {
+    String json = Serialization.gson().toJson(object);
+    StringBuilder result = new StringBuilder();
+    for (int i = 0; i < json.length(); i++) {
+      char c = json.charAt(i);
+      if (c >= 0x7f) {
+        String hex = "0000" + Integer.toHexString(c);
+        result.append("\\u").append(hex.substring(hex.length() - 4));
+      } else {
+        result.append(c);
+      }
+    }
+    return result.toString();
   }
 
   // java: isConnectionTransport is not ported, it is a JS typing check (typeof value.send === 'function') for an

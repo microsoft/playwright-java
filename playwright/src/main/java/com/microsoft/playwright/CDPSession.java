@@ -17,6 +17,7 @@
 package com.microsoft.playwright;
 
 import org.jspecify.annotations.Nullable;
+import com.microsoft.playwright.options.*;
 import java.util.function.Consumer;
 import com.google.gson.JsonObject;
 
@@ -58,6 +59,21 @@ public interface CDPSession {
    * Removes handler that was previously added with {@link #onClose onClose(handler)}.
    */
   void offClose(Consumer<CDPSession> handler);
+
+  /**
+   * Emitted for every CDP event received from the session. Allows subscribing to all CDP events at once without knowing
+   * their names ahead of time.
+   *
+   * <p> <strong>Usage</strong>
+   * <pre>{@code
+   * session.onEvent(event -> System.out.println("CDP event: " + event.method + " " + event.params));
+   * }</pre>
+   */
+  void onEvent(Consumer<CDPEvent> handler);
+  /**
+   * Removes handler that was previously added with {@link #onEvent onEvent(handler)}.
+   */
+  void offEvent(Consumer<CDPEvent> handler);
 
   class SendOptions {
     /**

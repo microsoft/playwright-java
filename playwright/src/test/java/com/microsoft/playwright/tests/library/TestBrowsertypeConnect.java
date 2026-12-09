@@ -499,11 +499,11 @@ public class TestBrowsertypeConnect {
     @PlaywrightTest
     @DisplayName("BT-046 should send extra headers with connect request")
     void shouldSendExtraHeadersWithConnectRequest(Connect connect, TestServer server) throws Exception {
+      server.onceWebSocketConnection(ws -> ws.close());
       CompletableFuture<TestServer.Request> requestPromise = server.waitForWebSocketConnectionRequest();
       try {
         connect.connect("ws://localhost:" + server.PORT + "/ws", new BrowserType.ConnectOptions()
-          .setHeaders(headers("User-Agent", "Playwright", "foo", "bar"))
-          .setTimeout(100));
+          .setHeaders(headers("User-Agent", "Playwright", "foo", "bar")));
       } catch (PlaywrightException e) {
       }
       TestServer.Request request = requestPromise.get();
@@ -1506,6 +1506,26 @@ public class TestBrowsertypeConnect {
     TestChildProcess.Exit exit = server.exited().get();
     assertEquals(0, exit.exitCode);
     assertNull(exit.signal);
+  }
+
+  @PlaywrightTest
+  @DisplayName("BT-108 run-server should accept only the Host headers from --allowed-hosts")
+  void runServerShouldAcceptOnlyTheHostHeadersFromAllowedHosts(Connect connect, ChildProcessFactory childProcess) {
+    RunServer server = new RunServer();
+    server.start(childProcess, new RunServer.Options().setAllowedHosts(asList("playwright:3000", "pw.example.com")));
+    for (String host : asList("playwright:3000", "pw.example.com")) {
+      Browser browser = connect.connect(server.wsEndpoint(), new BrowserType.ConnectOptions().setHeaders(headers("Host", host)));
+      Page page = browser.newPage();
+      assertEquals(3, page.evaluate("1 + 2"));
+      browser.close();
+    }
+    PlaywrightException hostError = assertThrows(PlaywrightException.class,
+      () -> connect.connect(server.wsEndpoint(), new BrowserType.ConnectOptions().setHeaders(headers("Host", "other:3000"))));
+    assertTrue(hostError.getMessage().contains("403 Forbidden"));
+    // The list replaces the default one.
+    PlaywrightException defaultHostError = assertThrows(PlaywrightException.class, () -> connect.connect(server.wsEndpoint()));
+    assertTrue(defaultHostError.getMessage().contains("403 Forbidden"));
+    server.close();
   }
 
   @PlaywrightTest

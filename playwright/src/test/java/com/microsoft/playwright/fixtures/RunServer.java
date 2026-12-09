@@ -37,6 +37,12 @@ public final class RunServer implements PlaywrightServer {
     public Map<String, String> env;
     public String artifactsDir;
     public boolean unsafe;
+    public List<String> allowedHosts;
+
+    public Options setAllowedHosts(List<String> allowedHosts) {
+      this.allowedHosts = allowedHosts;
+      return this;
+    }
 
     public Options setMode(String mode) {
       this.mode = mode;
@@ -95,6 +101,9 @@ public final class RunServer implements PlaywrightServer {
     }
     if (options.unsafe) {
       command.add("--unsafe");
+    }
+    if (options.allowedHosts != null) {
+      command.add("--allowed-hosts=" + String.join(",", options.allowedHosts));
     }
     Map<String, String> env = new HashMap<>();
     env.put("PWTEST_UNDER_TEST", "1");

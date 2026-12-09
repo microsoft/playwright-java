@@ -19,4 +19,5 @@
 package com.microsoft.playwright.impl.protocol;
 
 public class BrowserContextNewPageParams {
+  public Boolean background;
 }

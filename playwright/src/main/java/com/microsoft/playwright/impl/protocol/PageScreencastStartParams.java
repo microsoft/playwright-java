@@ -24,6 +24,7 @@ public class PageScreencastStartParams {
   public Integer fps;
   public Boolean sendFrames;
   public Boolean record;
+  public String format;
 
   public static class PageScreencastStartParamsSize {
     public Integer width;

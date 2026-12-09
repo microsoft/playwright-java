@@ -167,13 +167,15 @@ public class TracingImpl extends ChannelOwner implements Tracing {
       if (harId != null) {
         throw new PlaywrightException("HAR recording has already been started");
       }
-      // java: StartHarOptions has no resourcesDir, so there is no check of resourcesDir with a .zip har file.
+      if (o.resourcesDir != null && isZip(harPath)) {
+        throw new PlaywrightException("resourcesDir option is not compatible with a .zip har file");
+      }
       HarContentPolicy defaultContent = isZip(harPath) ? HarContentPolicy.ATTACH : HarContentPolicy.EMBED;
       harId = recordIntoHAR(harPath, null,
         o.urlFilter,
         o.content != null ? o.content : defaultContent,
         o.mode != null ? o.mode : HarMode.FULL,
-        null);
+        o.resourcesDir);
       return new DisposableStub(() -> stopHar());
     }, null, false);
   }

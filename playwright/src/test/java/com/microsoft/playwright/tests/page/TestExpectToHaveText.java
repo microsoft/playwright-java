@@ -268,6 +268,19 @@ public class TestExpectToHaveText {
     }
 
     @PlaywrightTest
+    @DisplayName("EX-329 should preserve received text when negated normalized matches fail")
+    void shouldPreserveReceivedTextWhenNegatedNormalizedMatchesFail(Page page) {
+      page.setContent("<div id=node>Text   content</div>");
+      Locator locator = page.locator("#node");
+      AssertionFailedError whitespaceError = assertThrows(AssertionFailedError.class,
+        () -> assertThat(locator).not().hasText("Text content", new LocatorAssertions.HasTextOptions().setTimeout(1000)));
+      assertTrue(stripAnsi(whitespaceError.getMessage()).contains("Received: \"Text   content\"\n"));
+      AssertionFailedError caseError = assertThrows(AssertionFailedError.class,
+        () -> assertThat(locator).not().containsText("text", new LocatorAssertions.ContainsTextOptions().setIgnoreCase(true).setTimeout(1000)));
+      assertTrue(stripAnsi(caseError.getMessage()).contains("Received string: \"Text   content\"\n"));
+    }
+
+    @PlaywrightTest
     @DisplayName("EX-290 should work when selector does not match")
     void shouldWorkWhenSelectorDoesNotMatch(Page page) {
       page.setContent("<div>hello</div>");

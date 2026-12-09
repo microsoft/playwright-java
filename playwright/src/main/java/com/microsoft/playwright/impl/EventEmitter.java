@@ -37,7 +37,7 @@ class EventEmitter extends LoggingSupport {
   private Map<String, List<Consumer<?>>> events = new LinkedHashMap<>();
   private int eventsCount = 0;
   private Integer maxListeners = null;
-  // java: _pendingHandlers and _rejectionHandler are not ported, a Consumer returns no promise to track.
+  // java: _pendingHandlers and _ignoredHandlers are not ported, a Consumer returns no promise to track.
 
   // java: the constructor resets the _events of the prototype and aliases on/off to addListener/removeListener;
   // the Java fields start fresh and on/off are methods below.
@@ -173,13 +173,13 @@ class EventEmitter extends LoggingSupport {
     removeAllListenersImpl(type);
 
     if ("wait".equals(behavior)) {
-      // java: _waitFor and the errors collected by _rejectionHandler are not ported, a Consumer leaves
+      // java: _pendingHandlersFor and _ignoredHandlers are not ported, a Consumer leaves
       // no pending promise behind.
       return;
     }
 
     if ("ignoreErrors".equals(behavior)) {
-      // java: _rejectionHandler is not ported, a Consumer leaves no rejection to ignore.
+      // java: _ignoredHandlers is not ported, a Consumer leaves no rejection to ignore.
     }
   }
 

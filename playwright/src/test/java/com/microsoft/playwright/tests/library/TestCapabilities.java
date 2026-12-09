@@ -354,6 +354,7 @@ public class TestCapabilities {
       "fixme: requestFullscreen() in a popup rejects with InvalidStateError on Windows and hangs the context teardown on macOS");
     Page popup = page.waitForPopup(() -> page.evaluate("url => window.open(url, 'popup', 'popup')", server.EMPTY_PAGE));
     popup.waitForLoadState();
+    popup.mouse().click(10, 10);
     popup.evaluate("() => {\n" +
       "  document.addEventListener('keydown', event => {\n" +
       "    if (event.key === 'f')\n" +

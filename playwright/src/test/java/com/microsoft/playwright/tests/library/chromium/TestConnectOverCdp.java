@@ -31,6 +31,7 @@ import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.PlaywrightException;
 import com.microsoft.playwright.Tracing;
 import com.microsoft.playwright.fixtures.BrowserName;
+import com.microsoft.playwright.fixtures.ChildProcessFactory;
 import com.microsoft.playwright.fixtures.CreateUserDataDir;
 import com.microsoft.playwright.fixtures.EnabledOnBrowser;
 import com.microsoft.playwright.fixtures.Fixme;
@@ -40,6 +41,7 @@ import com.microsoft.playwright.fixtures.PlaywrightTest;
 import com.microsoft.playwright.fixtures.ProxyServer;
 import com.microsoft.playwright.fixtures.TestInfo;
 import com.microsoft.playwright.fixtures.TestServer;
+import com.microsoft.playwright.fixtures.TestChildProcess;
 import com.microsoft.playwright.options.AriaRole;
 import com.microsoft.playwright.options.Media;
 import org.junit.jupiter.api.DisplayName;
@@ -48,6 +50,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
+import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -113,7 +116,17 @@ public class TestConnectOverCdp {
     BrowserContext browserServer = browserType.launchPersistentContext(userDataDir, Env.launchPersistentContextOptions()
       .setArgs(Arrays.asList("--remote-debugging-port=0")));
     try {
-      String port = new String(Files.readAllBytes(userDataDir.resolve("DevToolsActivePort")), StandardCharsets.UTF_8).split("\n")[0];
+      // The browser writes this file some time after the launch, and not atomically.
+      String[] activePort = {""};
+      browserServer.waitForCondition(() -> {
+        try {
+          activePort[0] = new String(Files.readAllBytes(userDataDir.resolve("DevToolsActivePort")), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+          activePort[0] = "";
+        }
+        return java.util.regex.Pattern.compile("^\\d+\\n/devtools/browser/.+").matcher(activePort[0]).find();
+      });
+      String port = activePort[0].split("\n")[0];
       Browser cdpBrowser = browserType.connectOverCDP("http://127.0.0.1:" + port + "/");
       List<BrowserContext> contexts = cdpBrowser.contexts();
       assertEquals(1, contexts.size());
@@ -478,12 +491,16 @@ public class TestConnectOverCdp {
     int port = findFreePort();
     Browser browserServer = browserType.launch(remoteDebuggingPort(port));
     try {
+      Page existingPage = browserServer.newPage();
+      existingPage.setContent("<div>existing</div>");
+      existingPage.evaluate("() => console.log(document.querySelector('div'))");
       // Java: invoke the factory, since register accepts script source rather than a JavaScript function.
       playwright.selectors().register("cdpTag", "(() => ({\n" +
         "  query: (root, selector) => root.querySelector(selector),\n" +
         "  queryAll: (root, selector) => Array.from(root.querySelectorAll(selector)),\n" +
         "}))()");
       Browser cdpBrowser = browserType.connectOverCDP("http://127.0.0.1:" + port + "/");
+      assertEquals("existing", cdpBrowser.contexts().get(0).pages().get(0).locator("cdpTag=div").textContent());
       Page page = cdpBrowser.contexts().get(0).newPage();
       page.setContent("<div>hello</div>");
       assertEquals("hello", page.locator("cdpTag=div").textContent());
@@ -785,6 +802,111 @@ public class TestConnectOverCdp {
     } finally {
       browserServer.close();
     }
+  }
+
+  @PlaywrightTest
+  @DisplayName("CD-058 should click in a background page with noDefaults")
+  void shouldClickInABackgroundPageWithNoDefaults(BrowserType browserType) {
+    int port = findFreePort();
+    Browser browserServer = browserType.launch(remoteDebuggingPort(port));
+    try {
+      Browser browser = browserType.connectOverCDP("http://127.0.0.1:" + port + "/",
+        new BrowserType.ConnectOverCDPOptions().setNoDefaults(true));
+      BrowserContext defaultContext = browser.contexts().get(0);
+      Page page = defaultContext.newPage();
+      page.setContent("<button onclick=\"this.textContent = 'Clicked'\">Click me</button>");
+      Page otherPage = defaultContext.newPage();
+      otherPage.bringToFront();
+      page.getByRole(AriaRole.BUTTON).click(new Locator.ClickOptions().setTimeout(5000));
+      assertThat(page.getByRole(AriaRole.BUTTON)).hasText("Clicked");
+      browser.close();
+    } finally {
+      browserServer.close();
+    }
+  }
+
+  @PlaywrightTest
+  @DisplayName("CD-057 should connect to an existing page that activated a prerender")
+  void shouldConnectToAnExistingPageThatActivatedAPrerender(BrowserType browserType, CreateUserDataDir createUserDataDir,
+      ChildProcessFactory childProcess, TestServer server) throws Exception {
+    assumeFalse(Env.channel() != null, "Test default channel only");
+    // Chromium does not prerender in a tab with a DevTools session attached, so the tab
+    // must prerender and activate before anything connects to it. Launch the browser
+    // without Playwright and open the tab through the http endpoint.
+    server.setRoute("/prerender-a.html", (req, res) -> {
+      res.setHeader("Content-Type", "text/html");
+      res.end("\n" +
+        "      <script type=\"speculationrules\">{\"prerender\":[{\"source\":\"list\",\"urls\":[\"/prerender-b.html\"]}]}</script>\n" +
+        "      <a id=\"go\" href=\"/prerender-b.html\">go</a>\n" +
+        "      <script>setTimeout(() => go.click(), 1000)</script>\n" +
+        "    ");
+    });
+    server.setRoute("/prerender-b.html", (req, res) -> {
+      res.setHeader("Content-Type", "text/html");
+      res.end("<title>Page B</title><button onclick=\"alert('hi')\">button</button>");
+    });
+    List<String> command = new ArrayList<>();
+    command.add(browserType.executablePath().toString());
+    if (!Env.headed()) {
+      command.add("--headless=new");
+    }
+    command.addAll(Arrays.asList("--remote-debugging-port=0", "--user-data-dir=" + createUserDataDir.create(),
+      "--no-first-run", "--no-default-browser-check", "--no-sandbox",
+      // Without these, the browser can wait for the system key storage and never load the page.
+      "--password-store=basic", "--use-mock-keychain"));
+    TestChildProcess browserProcess = childProcess.start(command);
+    // The browser prints the endpoint when it starts to listen.
+    java.util.regex.Pattern endpointRegex = java.util.regex.Pattern.compile("DevTools listening on ws://([^/]+)/");
+    long deadline = System.currentTimeMillis() + 5000;
+    while (!endpointRegex.matcher(browserProcess.stderr()).find() && System.currentTimeMillis() < deadline) {
+      Thread.sleep(100);
+    }
+    java.util.regex.Matcher endpoint = endpointRegex.matcher(browserProcess.stderr());
+    assertTrue(endpoint.find());
+    String endpointURL = "http://" + endpoint.group(1) + "/";
+    HttpURLConnection newTarget = (HttpURLConnection) new URL(endpointURL + "json/new?" + server.PREFIX + "/prerender-a.html").openConnection();
+    newTarget.setRequestMethod("PUT");
+    String targetId;
+    try (java.io.Reader reader = new java.io.InputStreamReader(newTarget.getInputStream(), StandardCharsets.UTF_8)) {
+      targetId = JsonParser.parseReader(reader).getAsJsonObject().get("id").getAsString();
+    } finally {
+      newTarget.disconnect();
+    }
+    // Wait for the tab to activate the prerendered page.
+    deadline = System.currentTimeMillis() + 5000;
+    String targetURL = null;
+    do {
+      for (JsonElement target : JsonParser.parseString(httpGet(endpointURL + "json/list")).getAsJsonArray()) {
+        if (targetId.equals(target.getAsJsonObject().get("id").getAsString())) {
+          targetURL = target.getAsJsonObject().get("url").getAsString();
+        }
+      }
+      if ((server.PREFIX + "/prerender-b.html").equals(targetURL)) {
+        break;
+      }
+      Thread.sleep(100);
+    } while (System.currentTimeMillis() < deadline);
+    assertEquals(server.PREFIX + "/prerender-b.html", targetURL);
+
+    Browser cdpBrowser = browserType.connectOverCDP(endpointURL);
+    Page page = cdpBrowser.contexts().get(0).pages().stream()
+      .filter(p -> p.url().equals(server.PREFIX + "/prerender-b.html")).findFirst().orElse(null);
+    org.junit.jupiter.api.Assertions.assertNotNull(page);
+    assertEquals("Page B", page.title());
+    // Make sure the page was actually prerendered, otherwise this test is not testing anything.
+    assertTrue(((Number) page.evaluate("() => performance.getEntriesByType('navigation')[0].activationStart")).doubleValue() > 0);
+    org.junit.jupiter.api.Assertions.assertNotNull(page.locator("button").boundingBox());
+    CDPSession session = page.context().newCDPSession(page.mainFrame());
+    JsonObject params = new JsonObject();
+    params.addProperty("expression", "document.title");
+    assertEquals("Page B", session.send("Runtime.evaluate", params).getAsJsonObject("result").get("value").getAsString());
+    // Java: the dialog handler runs while click is pending and dismisses it before click returns.
+    page.onDialog(dialog -> {
+      assertEquals("hi", dialog.message());
+      dialog.dismiss();
+    });
+    page.locator("button").click();
+    cdpBrowser.close();
   }
 
   @PlaywrightTest
