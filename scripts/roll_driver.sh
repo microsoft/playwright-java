@@ -16,7 +16,7 @@ usage() {
   echo "  release-1.<minor>  the tip of a release branch, for example release-1.66"
   echo "  <commit>           a full commit hash (40 hex digits)"
   echo ""
-  echo "The script writes the commit to scripts/DRIVER_VERSION, rolls Node.js, builds the"
+  echo "The script writes the commit to DRIVER_VERSION, rolls Node.js, builds the"
   echo "driver from source and generates the API."
   echo ""
 }
@@ -41,10 +41,10 @@ else
   usage
   exit 1
 fi
-OLD_COMMIT=$(head -1 ./DRIVER_VERSION)
+OLD_COMMIT=$(head -1 ../DRIVER_VERSION)
 echo "Rolling the driver from $OLD_COMMIT to $NEW_COMMIT"
 
-echo $NEW_COMMIT > ./DRIVER_VERSION
+echo $NEW_COMMIT > ../DRIVER_VERSION
 # Each roll also moves Node.js to the latest release of the pinned major version.
 ./roll_node.sh
 ./build_driver.sh

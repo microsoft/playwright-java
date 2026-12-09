@@ -3,7 +3,7 @@
 These rules say how to write `playwright/src/main/java/com/microsoft/playwright/impl` from
 `packages/playwright-core/src/client` in `microsoft/playwright`. Use them at each roll and for
 every fix, for every new or changed line of the client. The upstream code is in `.upstream/`,
-the checkout at the commit in `scripts/DRIVER_VERSION`. The steps of a roll are in the
+the checkout at the commit in `DRIVER_VERSION`. The steps of a roll are in the
 `playwright-roll` skill. `ARCHITECTURE.md` at the repo root describes the driver, the protocol,
 the object model and the threading model that this code runs on.
 
