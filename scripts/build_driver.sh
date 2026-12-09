@@ -11,12 +11,12 @@ if [[ ($1 == '-h') || ($1 == '--help') ]]; then
   echo "This script builds the Playwright driver from source for all platforms."
   echo ""
   echo "1. It clones microsoft/playwright into '.upstream/' (gitignored)."
-  echo "2. It checks out the commit in scripts/DRIVER_VERSION."
+  echo "2. It checks out the commit in DRIVER_VERSION."
   echo "3. It builds the 'playwright-core' package and puts it into the driver module"
   echo "   ('driver/src/main/resources/driver/package'). All platforms use this package."
   echo "4. It downloads the Node.js binary of each platform from https://nodejs.org and puts"
   echo "   it into the driver-bundle module ('driver-bundle/src/main/resources/driver/<platform>')."
-  echo "   scripts/NODE_VERSION holds the Node.js version."
+  echo "   NODE_VERSION holds the Node.js version."
   echo ""
   echo "The script needs git and Node.js with npm."
   echo ""
@@ -45,14 +45,14 @@ ROOT="$(cd .. && pwd)"
 UPSTREAM_URL="https://github.com/microsoft/playwright.git"
 UPSTREAM_DIR="$ROOT/.upstream"
 
-# scripts/DRIVER_VERSION holds the microsoft/playwright commit. scripts/roll_driver.sh updates it.
-DRIVER_VERSION=$(head -1 ./DRIVER_VERSION)
+# DRIVER_VERSION holds the microsoft/playwright commit. scripts/roll_driver.sh updates it.
+DRIVER_VERSION=$(head -1 ../DRIVER_VERSION)
 if [[ ! "$DRIVER_VERSION" =~ ^[0-9a-f]{40}$ ]]; then
-  echo "scripts/DRIVER_VERSION must hold one microsoft/playwright commit (40 hex digits), got '$DRIVER_VERSION'"
+  echo "DRIVER_VERSION must hold one microsoft/playwright commit (40 hex digits), got '$DRIVER_VERSION'"
   exit 1
 fi
-# scripts/NODE_VERSION holds the exact Node.js version. scripts/roll_node.sh updates it.
-NODE_VERSION=$(head -1 ./NODE_VERSION)
+# NODE_VERSION holds the exact Node.js version. scripts/roll_node.sh updates it.
+NODE_VERSION=$(head -1 ../NODE_VERSION)
 
 echo "Driver commit:   $DRIVER_VERSION"
 echo "Node.js version: $NODE_VERSION"
@@ -78,7 +78,7 @@ upstream_has_local_changes() {
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
-# 1. Check out the commit of scripts/DRIVER_VERSION in .upstream/.
+# 1. Check out the commit of DRIVER_VERSION in .upstream/.
 CLONED=""
 if [[ ! -e "$UPSTREAM_DIR/.git" ]]; then
   echo "Cloning $UPSTREAM_URL into $UPSTREAM_DIR"
@@ -104,7 +104,7 @@ echo "$UPSTREAM_DIR is at $DRIVER_VERSION"
 
 # 2. Build .upstream/. Do this only one time for each commit.
 if upstream_has_local_changes; then
-  echo "$UPSTREAM_DIR has local changes. Discard them: the driver must come from the commit in scripts/DRIVER_VERSION."
+  echo "$UPSTREAM_DIR has local changes. Discard them: the driver must come from the commit in DRIVER_VERSION."
   exit 1
 fi
 UPSTREAM_CORE_DIR="$UPSTREAM_DIR/packages/playwright-core"

@@ -1,15 +1,15 @@
 ---
 name: playwright-roll
-description: Roll Playwright Java to a new microsoft/playwright commit. Moves the commit in scripts/DRIVER_VERSION, builds the driver from source, generates the API, and ports the upstream diff of the client line by line.
+description: Roll Playwright Java to a new microsoft/playwright commit. Moves the commit in DRIVER_VERSION, builds the driver from source, generates the API, and ports the upstream diff of the client line by line.
 ---
 
 # Rolling Playwright
 
 Read `AGENTS.md` and `playwright/src/main/AGENTS.md` first.
 
-`scripts/DRIVER_VERSION` holds one commit of `microsoft/playwright`. `.upstream/` (gitignored) is a clone of `microsoft/playwright` at that commit. Read the upstream code there. Do not edit, commit or switch branches in `.upstream/`. A roll does not use the published npm packages or their versions.
+`DRIVER_VERSION` holds one commit of `microsoft/playwright`. `.upstream/` (gitignored) is a clone of `microsoft/playwright` at that commit. Read the upstream code there. Do not edit, commit or switch branches in `.upstream/`. A roll does not use the published npm packages or their versions.
 
-A roll moves `scripts/DRIVER_VERSION` to a newer commit and ports everything that changed in the client between the two commits.
+A roll moves `DRIVER_VERSION` to a newer commit and ports everything that changed in the client between the two commits.
 
 **The port is line by line.** The Java client is a line-by-line translation of the JS client, and a roll keeps it that way. You do not design anything. You take the upstream diff of a file and make the same change at the same place in the Java file, with the patterns of `playwright/src/main/AGENTS.md`. When a hunk does not translate with those patterns, do not invent a different implementation: leave that hunk, and report it.
 
@@ -27,11 +27,11 @@ A roll moves `scripts/DRIVER_VERSION` to a newer commit and ports everything tha
 
 Use the target that the user gives. If the user gives no target, roll `main` to upstream `main`, and roll a `release-1.X` branch of this repository to upstream `release-1.X`.
 
-The script writes the commit to `scripts/DRIVER_VERSION`, rolls Node.js, builds the driver from `.upstream/`, generates the public API and the protocol types (`impl/protocol/`), updates the browser versions in the README and installs the new driver modules into the local Maven repository. Then get the two commits:
+The script writes the commit to `DRIVER_VERSION`, rolls Node.js, builds the driver from `.upstream/`, generates the public API and the protocol types (`impl/protocol/`), updates the browser versions in the README and installs the new driver modules into the local Maven repository. Then get the two commits:
 
 ```bash
-old=$(git show HEAD:scripts/DRIVER_VERSION)
-new=$(cat scripts/DRIVER_VERSION)
+old=$(git show HEAD:DRIVER_VERSION)
+new=$(cat DRIVER_VERSION)
 ```
 
 The script does not compile the client. If it stops in the API generator, or the generated API lacks something that the upstream docs describe, see *When the generator needs a change*.
@@ -142,7 +142,7 @@ Then read `git diff upstream/main` end to end:
 
 The PR contains:
 
-- the new commit in `scripts/DRIVER_VERSION`, and the new `scripts/NODE_VERSION` if Node.js changed;
+- the new commit in `DRIVER_VERSION`, and the new `NODE_VERSION` if Node.js changed;
 - the generated interfaces and protocol types from `roll_driver.sh`;
 - the ported hunks in `impl/`;
 - the ported tests, the registry copy and `upstream_base.txt`;

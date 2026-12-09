@@ -11,8 +11,8 @@ on:
     paths:
       - .github/workflows/test_docker.yml
       - '**/Dockerfile*'
-      - scripts/DRIVER_VERSION
-      - scripts/NODE_VERSION
+      - DRIVER_VERSION
+      - NODE_VERSION
       - '**/pom.xml'
     branches:
       - main

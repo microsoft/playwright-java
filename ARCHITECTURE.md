@@ -18,14 +18,14 @@ Four things are contracts, and the tests check them; everything else is an imple
 | `driver/` | `Driver`, `DriverJar`, `DriverLogging` plus the resource `driver/package/` = the `playwright-core` package built from source by `scripts/build_driver.sh` (not in git) |
 | `driver-bundle/` | resource `driver/<platform>/node` for `mac`, `mac-arm64`, `linux`, `linux-arm64`, `win32_x64` (same script); optional when `PLAYWRIGHT_NODEJS_PATH` is set |
 | `playwright/` | the client: generated API packages, hand-written `impl`, the `junit` package, and all tests |
-| `.upstream/` | gitignored checkout of `microsoft/playwright` at the commit in `scripts/DRIVER_VERSION`; the driver, the API docs and the protocol spec are all read from it |
+| `.upstream/` | gitignored checkout of `microsoft/playwright` at the commit in `DRIVER_VERSION`; the driver, the API docs and the protocol spec are all read from it |
 | `scripts/` | `DRIVER_VERSION` (an upstream commit), `NODE_VERSION`, `build_driver.sh`, `generate_api.sh` (runs `generate_java_api.mts` and `generate_java_channels.js`), `roll_driver.sh`, release helpers |
 
 Java 8 source level. Gson for all JSON, JSpecify for nullness, opentest4j for assertion errors. Roll and release steps are in `ROLLING.md` and the `playwright-roll` / `playwright-java-release` skills.
 
 ## The driver
 
-- `scripts/DRIVER_VERSION` pins a `microsoft/playwright` commit and `scripts/NODE_VERSION` the Node.js version; `scripts/build_driver.sh` builds `playwright-core` from `.upstream/` at that commit. The package and the Node.js binaries ship as jar resources.
+- `DRIVER_VERSION` pins a `microsoft/playwright` commit and `NODE_VERSION` the Node.js version; `scripts/build_driver.sh` builds `playwright-core` from `.upstream/` at that commit. The package and the Node.js binaries ship as jar resources.
 - Resolution (`Driver.newInstance`): `playwright.cli.dir` / `PLAYWRIGHT_DRIVER_DIR` set → use that directory as is. Otherwise the class named by `playwright.driver.impl` (default `DriverJar`) extracts the resources into a `playwright-java-*` temp dir (under `playwright.driver.tmpdir`), copes with nested Spring Boot jars and sets executable bits. Node.js comes from `PLAYWRIGHT_NODEJS_PATH` / `playwright.nodejs.path` or the bundle.
 - One install per JVM (`Driver.ensureDriverInstalled`): the first `Playwright.create()` runs `node cli.js install` unless `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD` or `SELENIUM_REMOTE_URL` is set. `PlaywrightImpl.createImpl(options, true)` forces a fresh driver process for tests.
 - Process: `<node> package/cli.js run-driver`; env = JVM env + `CreateOptions.env` + `PW_LANG_NAME=java`, `PW_LANG_NAME_VERSION=<java major>`, `PW_CLI_DISPLAY_VERSION=<jar version>`. stdin/stdout are the pipe, stderr is inherited. `Playwright.close()` closes stdin and waits up to 30 s.

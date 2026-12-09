@@ -5,13 +5,13 @@ description: Prepare a Playwright Java release after the rolling PR has merged â
 
 Use this skill after the roll PR for `1.X` is in `main`. The [[playwright-roll]] skill does the roll.
 
-First, check the driver. We build the driver from the `microsoft/playwright` commit in `scripts/DRIVER_VERSION`, not from a published npm package. For a release, that commit must be on the upstream `release-1.X` branch, and the driver must report `1.X.y`:
+First, check the driver. We build the driver from the `microsoft/playwright` commit in `DRIVER_VERSION`, not from a published npm package. For a release, that commit must be on the upstream `release-1.X` branch, and the driver must report `1.X.y`:
 
 ```bash
 scripts/build_driver.sh
 git -C .upstream fetch origin release-1.X
-git -C .upstream merge-base --is-ancestor "$(cat scripts/DRIVER_VERSION)" FETCH_HEAD && echo "on release-1.X"
-git -C .upstream show "$(cat scripts/DRIVER_VERSION)":packages/playwright-core/package.json | grep '"version"'
+git -C .upstream merge-base --is-ancestor "$(cat DRIVER_VERSION)" FETCH_HEAD && echo "on release-1.X"
+git -C .upstream show "$(cat DRIVER_VERSION)":packages/playwright-core/package.json | grep '"version"'
 ```
 
 If a check fails, tell the user, and roll with `scripts/roll_driver.sh release-1.X` (the tip of the branch) or `scripts/roll_driver.sh <commit>` (the commit that the user gives).
