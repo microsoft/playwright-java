@@ -92,8 +92,9 @@ class RouteHandler {
   private boolean handleImpl(RouteImpl route) {
     HandlerInvocation handlerInvocation = new HandlerInvocation(route);
     activeInvocations.add(handlerInvocation);
+    WaitableResult<Boolean> handledPromise = route.startHandling();
     try {
-      return handleInternal(route);
+      return handleInternal(route, handledPromise);
     } catch (RuntimeException e) {
       // If the handler was stopped (without waiting for completion), we ignore all exceptions.
       if (ignoreException) {
@@ -125,9 +126,8 @@ class RouteHandler {
     }
   }
 
-  private boolean handleInternal(RouteImpl route) {
+  private boolean handleInternal(RouteImpl route, WaitableResult<Boolean> handledPromise) {
     ++handledCount;
-    WaitableResult<Boolean> handledPromise = route.startHandling();
     // Extract handler into a variable to avoid [RouteHandler.handler] in the stack.
     Consumer<Route> handler = this.handler;
     handler.accept(route);

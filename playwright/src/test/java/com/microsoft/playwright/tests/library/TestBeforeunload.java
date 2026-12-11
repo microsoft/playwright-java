@@ -169,6 +169,8 @@ public class TestBeforeunload {
     Dialog dialog = waitForDialog(page, () -> page.close(new Page.CloseOptions().setRunBeforeUnload(true)));
 
     dialog.dismiss();
+    // Chromium ignores a close request that arrives before the previous beforeunload finished. Make a renderer round-trip.
+    page.evaluate("1");
 
     Dialog dialog2 = waitForDialog(page, () -> page.close(new Page.CloseOptions().setRunBeforeUnload(true)));
 

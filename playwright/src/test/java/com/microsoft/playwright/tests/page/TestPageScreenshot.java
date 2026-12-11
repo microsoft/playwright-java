@@ -974,13 +974,15 @@ public class TestPageScreenshot {
       page.navigate(server.PREFIX + "/webfont/webfont.html", new Page.NavigateOptions()
         .setWaitUntil(WaitUntilState.DOMCONTENTLOADED)); // 'load' will not happen if webfont is pending
 
+      // A screenshot that is taken before the font starts to load does not wait for it.
+      AbstractMap.SimpleEntry<TestServer.Request, TestServer.Response> fontRequest = fontRequestPromise.get();
+
       // Make sure screenshot times out while webfont is stalled.
       PlaywrightException error = assertThrows(PlaywrightException.class,
         () -> page.screenshot(new Page.ScreenshotOptions().setTimeout(200)));
       assertTrue(error.getMessage().contains("waiting for fonts to load..."));
       assertTrue(error.getMessage().contains("Timeout 200ms exceeded"));
 
-      AbstractMap.SimpleEntry<TestServer.Request, TestServer.Response> fontRequest = fontRequestPromise.get();
       server.serveFile(fontRequest.getKey(), fontRequest.getValue());
       byte[] iconsScreenshot = page.screenshot();
       testInfo.expectToMatchSnapshot(iconsScreenshot, "screenshot-web-font.png", 50);

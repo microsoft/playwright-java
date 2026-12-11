@@ -219,6 +219,7 @@ public class TestConnectOverCdp {
   @PlaywrightTest
   @DisplayName("CD-004 should connect when an existing page has been discarded")
   void shouldConnectWhenAnExistingPageHasBeenDiscarded(BrowserType browserType, CreateUserDataDir createUserDataDir, TestServer server, TestInfo testInfo) throws Exception {
+    assumeFalse(Env.isMac && "aarch64".equals(System.getProperty("os.arch")), "fixme: The \"Urgent Discard\" link is sometimes disabled on the macOS arm64 bot. Not reproducible locally.");
     // { annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright/issues/41714' } }
     int port = findFreePort();
     Path userDataDir = createUserDataDir.create();
@@ -833,17 +834,31 @@ public class TestConnectOverCdp {
     // Chromium does not prerender in a tab with a DevTools session attached, so the tab
     // must prerender and activate before anything connects to it. Launch the browser
     // without Playwright and open the tab through the http endpoint.
+    // Page A clicks the link only after page B started to prerender. A click before
+    // that is a regular navigation, and the test does not test anything.
+    CompletableFuture<Void> prerenderStartedPromise = new CompletableFuture<>();
+    server.setRoute("/prerender-started", (req, res) -> {
+      prerenderStartedPromise.complete(null);
+      res.end();
+    });
+    server.setRoute("/wait-for-prerender", (req, res) -> {
+      prerenderStartedPromise.get();
+      res.end();
+    });
     server.setRoute("/prerender-a.html", (req, res) -> {
       res.setHeader("Content-Type", "text/html");
       res.end("\n" +
         "      <script type=\"speculationrules\">{\"prerender\":[{\"source\":\"list\",\"urls\":[\"/prerender-b.html\"]}]}</script>\n" +
         "      <a id=\"go\" href=\"/prerender-b.html\">go</a>\n" +
-        "      <script>setTimeout(() => go.click(), 1000)</script>\n" +
+        "      <script>fetch('/wait-for-prerender').then(() => go.click())</script>\n" +
         "    ");
     });
     server.setRoute("/prerender-b.html", (req, res) -> {
       res.setHeader("Content-Type", "text/html");
-      res.end("<title>Page B</title><button onclick=\"alert('hi')\">button</button>");
+      res.end("\n" +
+        "      <title>Page B</title><button onclick=\"alert('hi')\">button</button>\n" +
+        "      <script>if (document.prerendering) fetch('/prerender-started')</script>\n" +
+        "    ");
     });
     List<String> command = new ArrayList<>();
     command.add(browserType.executablePath().toString());

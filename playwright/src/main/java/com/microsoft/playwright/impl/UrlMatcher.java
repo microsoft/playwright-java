@@ -23,6 +23,7 @@ import com.microsoft.playwright.impl.protocol.URLPattern;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -99,26 +100,42 @@ class UrlMatcher {
   // https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Regular_expressions#escaping
   private static final Set<Character> escapedChars = new LinkedHashSet<>(Arrays.asList('$', '^', '+', '.', '*', '(', ')', '|', '\\', '?', '{', '}', '[', ']'));
 
+  private static final Pattern encodedChars = Pattern.compile("[ \"<>\\x{0080}-\\x{10ffff}]");
+
+  // java: a code point stands for a JS string iterator character; UTF-8 bytes implement encodeURIComponent here.
+  private static String literalToRegexPattern(int ch) {
+    String character = new String(Character.toChars(ch));
+    if (ch <= Character.MAX_VALUE && escapedChars.contains((char) ch))
+      return "\\" + character;
+    if (encodedChars.matcher(character).find() && (ch < Character.MIN_SURROGATE || ch > Character.MAX_SURROGATE)) {
+      StringBuilder encoded = new StringBuilder();
+      for (byte b : character.getBytes(StandardCharsets.UTF_8))
+        encoded.append(String.format("%%%02X", b & 0xff));
+      return "(?:" + character + "|" + encoded + ")";
+    }
+    return character;
+  }
+
   static String globToRegexPattern(String glob) {
     List<String> tokens = new ArrayList<>(Collections.singletonList("^"));
     boolean inGroup = false;
-    for (int i = 0; i < glob.length(); ++i) {
-      char c = glob.charAt(i);
-      if (c == '\\' && i + 1 < glob.length()) {
-        char ch = glob.charAt(++i);
-        tokens.add(escapedChars.contains(ch) ? "\\" + ch : String.valueOf(ch));
+    int[] chars = glob.codePoints().toArray();
+    for (int i = 0; i < chars.length; ++i) {
+      int c = chars[i];
+      if (c == '\\' && i + 1 < chars.length) {
+        tokens.add(literalToRegexPattern(chars[++i]));
         continue;
       }
       if (c == '*') {
         // java: a character out of the string is undefined, here null.
-        Character charBefore = i > 0 ? glob.charAt(i - 1) : null;
+        Integer charBefore = i > 0 ? chars[i - 1] : null;
         int starCount = 1;
-        while (i + 1 < glob.length() && glob.charAt(i + 1) == '*') {
+        while (i + 1 < chars.length && chars[i + 1] == '*') {
           starCount++;
           i++;
         }
         if (starCount > 1) {
-          Character charAfter = i + 1 < glob.length() ? glob.charAt(i + 1) : null;
+          Integer charAfter = i + 1 < chars.length ? chars[i + 1] : null;
           // Match either /..something../ or /.
           if (charAfter != null && charAfter == '/') {
             if (charBefore != null && charBefore == '/')
@@ -153,10 +170,10 @@ class UrlMatcher {
             tokens.add("|");
             break;
           }
-          tokens.add("\\" + c);
+          tokens.add("\\" + (char) c);
           break;
         default:
-          tokens.add(escapedChars.contains(c) ? "\\" + c : String.valueOf(c));
+          tokens.add(literalToRegexPattern(c));
       }
     }
     if (inGroup)
