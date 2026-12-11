@@ -273,6 +273,18 @@ NA-078      java: concurrent: page.evaluate while page.reload is pending
 
 # page/page-route
 RO-056      page.route(URLPattern) is not in the Java API (URLPattern is JavaScript-only; route() takes a String glob, a Pattern or a Predicate).
+RO-203      Page.error is not in the Java API (docs langs: js, python).
+RO-204      Page.error is not in the Java API (docs langs: js, python).
+RO-205      Page.error is not in the Java API (docs langs: js, python).
+
+# library/browsercontext-route
+RO-206      BrowserContext.error is not in the Java API (docs langs: js, python).
+
+# library/browsercontext-fetch
+FE-190      TODO harness: needs startRemoteServer with a TZ override in the driver process.
+
+# library/chromium/oopif
+OO-031      Uses toImpl() to replace a server-side OOPIF session's dispose method and inspect its replacement.
 
 # page/page-request-fulfill
 RO-112      TODO harness: needs a test server response with several values for one header (res.setHeader('Set-Cookie', ['a=b', 'c=d'])); TestServer.Response.setHeader() takes a single String.
