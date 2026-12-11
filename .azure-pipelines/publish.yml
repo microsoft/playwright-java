@@ -106,6 +106,10 @@ extends:
         dependsOn: Build
         # Only publish from release tags; manual runs stop after Build.
         condition: and(succeeded(), startsWith(variables['Build.SourceBranch'], 'refs/tags/v1.'))
+        variables:
+          # The ESRP Release task has only a Node.js 20 handler, and the agents have no Node.js 20
+          # runner. With this setting the agent runs such a task on Node.js 24.
+          AGENT_RESTRICT_EOL_NODE_VERSIONS: true
         templateContext:
           type: releaseJob
           isProduction: true
@@ -115,7 +119,7 @@ extends:
             targetPath: $(Build.ArtifactStagingDirectory)/esrp-build
         steps:
           - checkout: none
-          - task: EsrpRelease@11
+          - task: EsrpRelease@14
             inputs:
               connectedservicename: 'Playwright-ESRP-PME'
               usemanagedidentity: true
