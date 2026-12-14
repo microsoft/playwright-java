@@ -28,7 +28,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 public class TestPageLocatorQuery {
   @PlaywrightTest
-  void shouldFilterByRegexWithASingleQuote(Page page) {
+  void shouldFilterByRegexWithSpecialCharacters(Page page) {
+    // https://github.com/microsoft/playwright-java/issues/2093
     page.setContent("<button>let's let's<span>hello</span></button>");
     assertThat(page.locator("button", new Page.LocatorOptions().setHasText(Pattern.compile("let's", Pattern.CASE_INSENSITIVE))).locator("span")).hasText("hello");
     assertThat(page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName(Pattern.compile("let's", Pattern.CASE_INSENSITIVE))).locator("span")).hasText("hello");
@@ -58,6 +59,9 @@ public class TestPageLocatorQuery {
     assertThat(page.getByRole(AriaRole.BUTTON,  new Page.GetByRoleOptions().setName(Pattern.compile("let\\\\'s let\\\\\\'s", Pattern.CASE_INSENSITIVE))).locator("span")).hasText("hello");
     assertThat(page.locator("button", new Page.LocatorOptions().setHasText(Pattern.compile("let\\\\\\'s let\\\\'s", Pattern.CASE_INSENSITIVE))).locator("span")).hasText("hello");
     assertThat(page.getByRole(AriaRole.BUTTON,  new Page.GetByRoleOptions().setName(Pattern.compile("let\\\\\\'s let\\\\'s", Pattern.CASE_INSENSITIVE))).locator("span")).hasText("hello");
+
+    page.setContent("<button>Speed in km/h</button>");
+    assertThat(page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName(Pattern.compile("KM/H", Pattern.CASE_INSENSITIVE)))).hasText("Speed in km/h");
   }
 
   @PlaywrightTest
