@@ -60,8 +60,11 @@ public class TestPageLocatorQuery {
     assertThat(page.locator("button", new Page.LocatorOptions().setHasText(Pattern.compile("let\\\\\\'s let\\\\'s", Pattern.CASE_INSENSITIVE))).locator("span")).hasText("hello");
     assertThat(page.getByRole(AriaRole.BUTTON,  new Page.GetByRoleOptions().setName(Pattern.compile("let\\\\\\'s let\\\\'s", Pattern.CASE_INSENSITIVE))).locator("span")).hasText("hello");
 
-    page.setContent("<button>Speed in km/h</button>");
-    assertThat(page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName(Pattern.compile("KM/H", Pattern.CASE_INSENSITIVE)))).hasText("Speed in km/h");
+    page.setContent("<button>Speed in \"km/h\" >> \\s</button>");
+    assertThat(page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName(Pattern.compile("\"KM/H\" >> \\\\s", Pattern.CASE_INSENSITIVE)))).hasText("Speed in \"km/h\" >> \\s");
+    PlaywrightException error = assertThrows(PlaywrightException.class, () ->
+      page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName(Pattern.compile("\\Q\\"))).count());
+    assertTrue(error.getMessage().contains("Unexpected end of selector"), error.getMessage());
   }
 
   @PlaywrightTest

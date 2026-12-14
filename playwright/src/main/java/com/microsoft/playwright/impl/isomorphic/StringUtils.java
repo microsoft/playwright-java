@@ -369,7 +369,7 @@ public final class StringUtils {
     boolean inClass = false;
     for (int i = 0; i < source.length(); i++) {
       char c = source.charAt(i);
-      if (c == '\\') {
+      if (c == '\\' && i + 1 < source.length()) {
         result.append(c);
         result.append(source.charAt(++i));
         continue;
