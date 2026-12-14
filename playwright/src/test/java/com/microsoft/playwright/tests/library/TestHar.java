@@ -345,13 +345,27 @@ public class TestHar {
   void shouldSkipInvalidExpires(PageWithHar pageWithHar, TestServer server) {
     PageWithHar.Result harSession = pageWithHar.create();
     server.setRoute("/empty.html", (req, res) -> {
-      res.setHeader("Set-Cookie", Arrays.asList("name=value;Expires=Sat Sep 14 01:02:27 CET 2024"));
+      res.setHeader("Set-Cookie", Arrays.asList("name=value;Expires=Sat Sep 32 01:02:27 CET 2024"));
       res.end();
     });
     harSession.page.navigate(server.EMPTY_PAGE);
     JsonObject log = harSession.getLog();
     JsonArray cookies = entry(log, 0).getAsJsonObject("response").getAsJsonArray("cookies");
     assertEquals(json("{\"name\":\"name\",\"value\":\"value\"}"), cookies.get(0));
+  }
+
+  @PlaywrightTest
+  @DisplayName("HA-116 should read two-digit Expires year in set-cookies")
+  void shouldReadTwoDigitExpiresYearInSetCookies(PageWithHar pageWithHar, TestServer server) {
+    PageWithHar.Result harSession = pageWithHar.create();
+    server.setRoute("/empty.html", (req, res) -> {
+      res.setHeader("Set-Cookie", Arrays.asList("name=value; Expires=21 Oct 60 07:28:00 GMT"));
+      res.end();
+    });
+    harSession.page.navigate(server.EMPTY_PAGE);
+    JsonObject log = harSession.getLog();
+    assertEquals(json("[{\"name\":\"name\",\"value\":\"value\",\"expires\":\"2060-10-21T07:28:00.000Z\"}]"),
+      entry(log, 0).getAsJsonObject("response").get("cookies"));
   }
 
   @PlaywrightTest

@@ -560,6 +560,23 @@ public class TestGlobalFetchCookie {
   }
 
   @PlaywrightTest
+  @DisplayName("FE-189 should read two-digit expires years 0-69 as 2000-2069")
+  void shouldReadTwoDigitExpiresYears069As20002069(TestServer server) {
+    server.setRoute("/setcookie.html", (req, res) -> {
+      res.setHeader("Set-Cookie", Arrays.asList("a=v; expires=Thu, 21 Oct 60 07:28:00 GMT", "b=v; expires=Thu, 21 Oct 99 07:28:00 GMT"));
+      res.end();
+    });
+    request.get(server.PREFIX + "/setcookie.html");
+    List<Object> cookies = cookiesOf(request.storageState());
+    List<Object> namesAndExpires = new ArrayList<>();
+    for (Object cookie : cookies) {
+      Map<?, ?> value = (Map<?, ?>) cookie;
+      namesAndExpires.add(Arrays.asList(value.get("name"), value.get("expires")));
+    }
+    assertEquals(json(Arrays.asList(Arrays.asList("a", ZonedDateTime.of(2060, 10, 21, 7, 28, 0, 0, ZoneOffset.UTC).toEpochSecond()))), namesAndExpires);
+  }
+
+  @PlaywrightTest
   @DisplayName("FE-080 should store cookie from Set-Cookie header even if it contains equal signs")
   void shouldStoreCookieFromSetCookieHeaderEvenIfItContainsEqualSigns(TestServer server) {
     server.setRoute("/setcookie.html", (req, res) -> {
