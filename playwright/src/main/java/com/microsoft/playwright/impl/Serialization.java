@@ -538,6 +538,7 @@ class Serialization {
     .registerTypeAdapter(MouseButton.class, new ToLowerCaseSerializer<MouseButton>())
     .registerTypeAdapter(ScrollMode.class, new ToLowerCaseSerializer<ScrollMode>())
     .registerTypeAdapter(ConsoleMessagesFilter.class, new ConsoleMessagesFilterSerializer())
+    .registerTypeAdapter(PageErrorsFilter.class, new ToLowerCaseAndDashSerializer<PageErrorsFilter>())
     .registerTypeAdapter(AriaSnapshotMode.class, new ToLowerCaseSerializer<AriaSnapshotMode>())
     .registerTypeAdapter(PseudoElement.class, new ToLowerCaseSerializer<PseudoElement>())
     .registerTypeAdapter(LoadState.class, new ToLowerCaseSerializer<LoadState>())

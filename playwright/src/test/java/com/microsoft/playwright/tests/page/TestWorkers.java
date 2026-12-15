@@ -458,6 +458,7 @@ public class TestWorkers {
     assertEquals("error", worker.evaluate("() => fetch('/one-style.css').catch(e => 'error')"));
     page.context().setOffline(false);
     page.waitForCondition(() -> Boolean.TRUE.equals(worker.evaluate("() => navigator.onLine")));
+    assertEquals(200, worker.evaluate("() => fetch('/one-style.css').then(response => response.status, e => 'error')"));
   }
 
   @PlaywrightTest

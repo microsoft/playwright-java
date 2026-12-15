@@ -21,6 +21,7 @@ import com.microsoft.playwright.impl.protocol.*;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.microsoft.playwright.CDPSession;
+import com.microsoft.playwright.options.CDPEvent;
 
 import java.util.function.Consumer;
 
@@ -46,6 +47,8 @@ public class CDPSessionImpl extends ChannelOwner implements CDPSession {
       }
       emit(method, params);
       emit("event", parameters);
+      // java: a separate event key preserves the JsonObject payload of on("event", handler).
+      emit("cdpEvent", new CDPEvent(method).setParams(params));
     } else if ("close".equals(event)) {
       emit(Events.CDPSession.CLOSE, this);
     }
@@ -92,6 +95,16 @@ public class CDPSessionImpl extends ChannelOwner implements CDPSession {
   @Override
   public void offClose(Consumer<CDPSession> handler) {
     off(Events.CDPSession.CLOSE, handler);
+  }
+
+  @Override
+  public void onEvent(Consumer<CDPEvent> handler) {
+    on("cdpEvent", handler);
+  }
+
+  @Override
+  public void offEvent(Consumer<CDPEvent> handler) {
+    off("cdpEvent", handler);
   }
 
   public JsonObject send(String method) {

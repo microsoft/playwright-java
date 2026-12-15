@@ -49,6 +49,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 import static com.microsoft.playwright.fixtures.Utils.asset;
@@ -88,6 +89,36 @@ public class TestPageGoto {
       received = value.get();
     }
     assertEquals(expected, received);
+  }
+
+  private static void expectRedirectChain(Page page, Supplier<Response> navigate, List<String> urls) {
+    List<String> finished = new ArrayList<>();
+    List<String> failed = new ArrayList<>();
+    page.onRequestFinished(request -> finished.add(request.url()));
+    page.onRequestFailed(request -> failed.add(request.url()));
+    Response response = navigate.get();
+    List<Request> chain = new ArrayList<>();
+    for (Request request = response.request(); request != null; request = request.redirectedFrom()) {
+      chain.add(0, request);
+    }
+    List<String> chainURLs = new ArrayList<>();
+    for (Request request : chain) {
+      chainURLs.add(request.url());
+    }
+    assertEquals(urls, chainURLs);
+    List<Integer> statuses = new ArrayList<>();
+    for (Request request : chain) {
+      statuses.add(request.response().status());
+    }
+    List<Integer> expectedStatuses = new ArrayList<>(Collections.nCopies(urls.size() - 1, 302));
+    expectedStatuses.add(200);
+    assertEquals(expectedStatuses, statuses);
+    expectPollToEqual(page, () -> {
+      List<String> missing = new ArrayList<>(urls);
+      missing.removeAll(finished);
+      return missing;
+    }, Collections.emptyList());
+    assertEquals(Collections.emptyList(), failed);
   }
 
   @PlaywrightTest
@@ -166,6 +197,70 @@ public class TestPageGoto {
     response1.finished();
     PlaywrightException error = assertThrows(PlaywrightException.class, () -> page.navigate(server.EMPTY_PAGE));
     assertTrue(error instanceof Exception);
+  }
+
+  @PlaywrightTest
+  @DisplayName("NA-098 should work with redirect chain through visited sites")
+  void shouldWorkWithRedirectChainThroughVisitedSites(Page page, TestServer server) {
+    assumeFalse(System.getenv("INSIDE_DOCKER") != null && !System.getenv("INSIDE_DOCKER").isEmpty(), "docker does not support IPv6 by default");
+    assumeFalse("webkit-wsl".equals(Env.channel()), "WebKit on WSL does not support IPv6: https://github.com/microsoft/WSL/issues/10803");
+    String thirdSite = "http://[::1]:" + server.PORT;
+    server.setRedirect("/redirect1", server.CROSS_PROCESS_PREFIX + "/redirect2");
+    server.setRedirect("/redirect2", server.EMPTY_PAGE);
+    // WebKit reuses the processes of the previously visited sites for the redirects.
+    for (String site : Arrays.asList(server.PREFIX, server.CROSS_PROCESS_PREFIX, thirdSite)) {
+      page.navigate(site + "/empty.html").finished();
+    }
+    Response response = page.navigate(thirdSite + "/redirect1");
+    assertEquals(200, response.status());
+    assertEquals(server.EMPTY_PAGE, page.url());
+  }
+
+  @PlaywrightTest
+  @DisplayName("NA-100 should report cross-process redirect chain back to the initial site")
+  void shouldReportCrossProcessRedirectChainBackToTheInitialSite(Page page, TestServer server) {
+    server.setRedirect("/redirect1", server.CROSS_PROCESS_PREFIX + "/redirect2");
+    server.setRedirect("/redirect2", server.EMPTY_PAGE);
+    // WebKit reuses the process of the previously visited site for the redirect.
+    page.navigate(server.CROSS_PROCESS_PREFIX + "/empty.html").finished();
+    page.navigate(server.PREFIX + "/title.html").finished();
+    expectRedirectChain(page, () -> page.navigate(server.PREFIX + "/redirect1"), Arrays.asList(
+      server.PREFIX + "/redirect1", server.CROSS_PROCESS_PREFIX + "/redirect2", server.EMPTY_PAGE));
+  }
+
+  @Nested
+  @ParameterizedClass
+  @ValueSource(booleans = {false, true})
+  class WithRoute {
+    @Parameter
+    boolean withRoute;
+
+    @PlaywrightTest
+    @DisplayName("NA-101 should report cross-process redirect chain through visited sites${withRoute ? ' with route' : ''}")
+    void shouldReportCrossProcessRedirectChainThroughVisitedSites(Page page, TestServer server) {
+      assumeFalse(System.getenv("INSIDE_DOCKER") != null && !System.getenv("INSIDE_DOCKER").isEmpty(), "docker does not support IPv6 by default");
+      assumeFalse("webkit-wsl".equals(Env.channel()), "WebKit on WSL does not support IPv6: https://github.com/microsoft/WSL/issues/10803");
+      String thirdSite = "http://[::1]:" + server.PORT;
+      server.setRedirect("/redirect1", server.CROSS_PROCESS_PREFIX + "/redirect2");
+      server.setRedirect("/redirect2", server.EMPTY_PAGE);
+      // WebKit reuses the processes of the previously visited sites for the redirects.
+      for (String site : Arrays.asList(server.PREFIX, server.CROSS_PROCESS_PREFIX, thirdSite)) {
+        page.navigate(site + "/empty.html").finished();
+      }
+      List<String> routed = new ArrayList<>();
+      if (withRoute) {
+        page.route("**/*", route -> {
+          routed.add(route.request().url());
+          route.resume();
+        });
+      }
+      expectRedirectChain(page, () -> page.navigate(thirdSite + "/redirect1"), Arrays.asList(
+        thirdSite + "/redirect1", server.CROSS_PROCESS_PREFIX + "/redirect2", server.EMPTY_PAGE));
+      // Redirects are not intercepted.
+      if (withRoute) {
+        assertEquals(Arrays.asList(thirdSite + "/redirect1"), routed);
+      }
+    }
   }
 
   @PlaywrightTest

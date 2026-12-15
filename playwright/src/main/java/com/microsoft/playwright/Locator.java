@@ -91,6 +91,67 @@ public interface Locator {
       return this;
     }
   }
+  class AriaSnapshotJSONOptions {
+    /**
+     * When {@code true}, includes each element's bounding box as a {@code box} property with {@code x}, {@code y}, {@code
+     * width} and {@code height}. Coordinates are relative to the viewport, in CSS pixels, as returned by <a
+     * href="https://developer.mozilla.org/en-US/docs/Web/API/Element/getBoundingClientRect">{@code
+     * Element.getBoundingClientRect()}</a>. Defaults to {@code false}.
+     */
+    public @Nullable Boolean boxes;
+    /**
+     * When specified, limits the depth of the snapshot.
+     */
+    public @Nullable Integer depth;
+    /**
+     * When set to {@code "ai"}, returns a snapshot optimized for AI consumption. Defaults to {@code "default"}. See details in
+     * {@link com.microsoft.playwright.Locator#ariaSnapshot Locator.ariaSnapshot()}.
+     */
+    public @Nullable AriaSnapshotMode mode;
+    /**
+     * Maximum time in milliseconds. Defaults to {@code 30000} (30 seconds). Pass {@code 0} to disable timeout. The default
+     * value can be changed by using the {@link com.microsoft.playwright.BrowserContext#setDefaultTimeout
+     * BrowserContext.setDefaultTimeout()} or {@link com.microsoft.playwright.Page#setDefaultTimeout Page.setDefaultTimeout()}
+     * methods.
+     */
+    public @Nullable Double timeout;
+
+    /**
+     * When {@code true}, includes each element's bounding box as a {@code box} property with {@code x}, {@code y}, {@code
+     * width} and {@code height}. Coordinates are relative to the viewport, in CSS pixels, as returned by <a
+     * href="https://developer.mozilla.org/en-US/docs/Web/API/Element/getBoundingClientRect">{@code
+     * Element.getBoundingClientRect()}</a>. Defaults to {@code false}.
+     */
+    public AriaSnapshotJSONOptions setBoxes(boolean boxes) {
+      this.boxes = boxes;
+      return this;
+    }
+    /**
+     * When specified, limits the depth of the snapshot.
+     */
+    public AriaSnapshotJSONOptions setDepth(int depth) {
+      this.depth = depth;
+      return this;
+    }
+    /**
+     * When set to {@code "ai"}, returns a snapshot optimized for AI consumption. Defaults to {@code "default"}. See details in
+     * {@link com.microsoft.playwright.Locator#ariaSnapshot Locator.ariaSnapshot()}.
+     */
+    public AriaSnapshotJSONOptions setMode(AriaSnapshotMode mode) {
+      this.mode = mode;
+      return this;
+    }
+    /**
+     * Maximum time in milliseconds. Defaults to {@code 30000} (30 seconds). Pass {@code 0} to disable timeout. The default
+     * value can be changed by using the {@link com.microsoft.playwright.BrowserContext#setDefaultTimeout
+     * BrowserContext.setDefaultTimeout()} or {@link com.microsoft.playwright.Page#setDefaultTimeout Page.setDefaultTimeout()}
+     * methods.
+     */
+    public AriaSnapshotJSONOptions setTimeout(double timeout) {
+      this.timeout = timeout;
+      return this;
+    }
+  }
   class BlurOptions {
     /**
      * Maximum time in milliseconds. Defaults to {@code 30000} (30 seconds). Pass {@code 0} to disable timeout. The default
@@ -2588,7 +2649,10 @@ public interface Locator {
    * <li> Includes element references {@code [ref=e2]}. 2. Does not wait for an element matching the locator, and throws when no
    * elements match. 3. Includes snapshots of {@code <iframe>}s inside the target. 4. Can omit names that repeat printed
    * descendants, such as a heading containing a link. Names that identify dialogs, landmarks, groups, tables and table
-   * headers are retained.</li>
+   * headers are retained. 5. Shortens link URLs relative to {@code document.baseURI} when possible, otherwise uses a path
+   * starting with {@code /} for links on the same origin, or a full URL. Query strings and fragments are preserved, so
+   * resolving the printed URL against {@code document.baseURI} gives the original target. 6. Includes {@code /baseURI} on
+   * iframe nodes for resolving links inside each iframe. For the top-level document, the base URI is normally the page URL.</li>
    * </ol>
    *
    * @since v1.49
@@ -2627,12 +2691,77 @@ public interface Locator {
    * <li> Includes element references {@code [ref=e2]}. 2. Does not wait for an element matching the locator, and throws when no
    * elements match. 3. Includes snapshots of {@code <iframe>}s inside the target. 4. Can omit names that repeat printed
    * descendants, such as a heading containing a link. Names that identify dialogs, landmarks, groups, tables and table
-   * headers are retained.</li>
+   * headers are retained. 5. Shortens link URLs relative to {@code document.baseURI} when possible, otherwise uses a path
+   * starting with {@code /} for links on the same origin, or a full URL. Query strings and fragments are preserved, so
+   * resolving the printed URL against {@code document.baseURI} gives the original target. 6. Includes {@code /baseURI} on
+   * iframe nodes for resolving links inside each iframe. For the top-level document, the base URI is normally the page URL.</li>
    * </ol>
    *
    * @since v1.49
    */
   String ariaSnapshot(@Nullable AriaSnapshotOptions options);
+  /**
+   * Captures the aria snapshot of the given element as a free form JSON object.
+   *
+   * <p> <strong>Usage</strong>
+   * <pre>{@code
+   * page.getByRole(AriaRole.LIST).ariaSnapshotJSON();
+   * }</pre>
+   *
+   * <p> <strong>Details</strong>
+   *
+   * <p> This method returns the same tree as {@link com.microsoft.playwright.Locator#ariaSnapshot Locator.ariaSnapshot()},
+   * serialized as a JSON value instead of YAML markup. The result is a list of nodes, each node being an object with the
+   * following properties:
+   * <ul>
+   * <li> {@code role} Aria role of the element, or {@code "text"} for a static text fragment.</li>
+   * <li> {@code name} Accessible name of the element, if any.</li>
+   * <li> {@code text} Text content of the element when it is the only child, or the content of a static text fragment.</li>
+   * <li> {@code children} Child nodes and text fragments.</li>
+   * <li> Boolean and value properties for element state flags: {@code checked}, {@code disabled}, {@code expanded}, {@code
+   * active}, {@code invalid}, {@code level}, {@code pressed}, {@code required} and {@code selected}.</li>
+   * <li> Additional element properties, for example {@code url} for links and {@code placeholder} for text boxes.</li>
+   * <li> {@code baseURI} Base URI of an iframe document in AI-optimized snapshots, used to resolve links in its children.</li>
+   * <li> {@code ref} Element reference for AI-optimized snapshots.</li>
+   * <li> {@code cursor} Set to {@code "pointer"} for clickable elements in AI-optimized snapshots.</li>
+   * <li> {@code box} Bounding box of the element when {@code boxes} is set.</li>
+   * </ul>
+   *
+   * @since v1.63
+   */
+  default String ariaSnapshotJSON() {
+    return ariaSnapshotJSON(null);
+  }
+  /**
+   * Captures the aria snapshot of the given element as a free form JSON object.
+   *
+   * <p> <strong>Usage</strong>
+   * <pre>{@code
+   * page.getByRole(AriaRole.LIST).ariaSnapshotJSON();
+   * }</pre>
+   *
+   * <p> <strong>Details</strong>
+   *
+   * <p> This method returns the same tree as {@link com.microsoft.playwright.Locator#ariaSnapshot Locator.ariaSnapshot()},
+   * serialized as a JSON value instead of YAML markup. The result is a list of nodes, each node being an object with the
+   * following properties:
+   * <ul>
+   * <li> {@code role} Aria role of the element, or {@code "text"} for a static text fragment.</li>
+   * <li> {@code name} Accessible name of the element, if any.</li>
+   * <li> {@code text} Text content of the element when it is the only child, or the content of a static text fragment.</li>
+   * <li> {@code children} Child nodes and text fragments.</li>
+   * <li> Boolean and value properties for element state flags: {@code checked}, {@code disabled}, {@code expanded}, {@code
+   * active}, {@code invalid}, {@code level}, {@code pressed}, {@code required} and {@code selected}.</li>
+   * <li> Additional element properties, for example {@code url} for links and {@code placeholder} for text boxes.</li>
+   * <li> {@code baseURI} Base URI of an iframe document in AI-optimized snapshots, used to resolve links in its children.</li>
+   * <li> {@code ref} Element reference for AI-optimized snapshots.</li>
+   * <li> {@code cursor} Set to {@code "pointer"} for clickable elements in AI-optimized snapshots.</li>
+   * <li> {@code box} Bounding box of the element when {@code boxes} is set.</li>
+   * </ul>
+   *
+   * @since v1.63
+   */
+  String ariaSnapshotJSON(@Nullable AriaSnapshotJSONOptions options);
   /**
    * Calls <a href="https://developer.mozilla.org/en-US/docs/Web/API/HTMLElement/blur">blur</a> on the element.
    *

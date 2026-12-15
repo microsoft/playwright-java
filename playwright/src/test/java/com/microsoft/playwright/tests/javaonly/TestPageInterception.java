@@ -104,6 +104,16 @@ public class  TestPageInterception {
     assertFalse(urlMatches(playwright, null, "https://playwright.dev/foobar", "https://playwright.dev/fooBAR"));
     assertFalse(urlMatches(playwright, null, "https://playwright.dev/foobar?a=b", "https://playwright.dev/foobar?A=B"));
 
+    // https://github.com/microsoft/playwright/issues/44650
+    assertTrue(urlMatches(playwright, null, "http://example.com/caf%C3%A9-noir", "http://example.com/caf\u00e9-*"));
+    assertTrue(urlMatches(playwright, null, "http://example.com/search?q=caf%C3%A9", "http://example.com/search?q=caf\u00e9"));
+    assertTrue(urlMatches(playwright, null, "http://example.com/search?q=red%20shoes", "**/search?q=red shoes"));
+    assertTrue(urlMatches(playwright, null, "http://example.com/%D0%BA%D0%BD%D0%B8%D0%B3%D0%B8/1", "**/\u043a\u043d\u0438\u0433\u0438/*"));
+    assertTrue(urlMatches(playwright, null, "http://example.com/%F0%9F%98%80/1", "**/\ud83d\ude00/*"));
+    assertTrue(urlMatches(playwright, null, "http://example.com/caf%C3%A9", "**/{caf\u00e9,tea}"));
+    assertFalse(urlMatches(playwright, null, "http://example.com/search?q=cafe", "**/search?q=caf\u00e9"));
+    assertTrue(urlMatches(playwright, null, "data:text/html,hello world", "**hello world"));
+
     assertTrue(urlMatches(playwright, null, "https://localhost:3000/?a=b", "**/?a=b"));
     assertTrue(urlMatches(playwright, null, "https://localhost:3000/?a=b", "**?a=b"));
     assertTrue(urlMatches(playwright, null, "https://localhost:3000/?a=b", "**=b"));

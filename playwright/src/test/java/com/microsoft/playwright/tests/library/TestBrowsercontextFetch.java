@@ -609,8 +609,25 @@ public class TestBrowsercontextFetch {
     assertEquals("/empty.html", request.url);
   }
 
-  // FE-119 should work with setHTTPCredentials: not ported, see upstream_not_ported.txt.
-  // FE-120 should return error with wrong credentials: not ported, see upstream_not_ported.txt.
+  @PlaywrightTest
+  @DisplayName("FE-119 should work with setHTTPCredentials")
+  void shouldWorkWithSetHTTPCredentials(BrowserContext context, TestServer server) {
+    server.setAuth("/empty.html", "user", "pass");
+    APIResponse response1 = context.request().get(server.EMPTY_PAGE);
+    assertEquals(401, response1.status());
+    context.setHTTPCredentials(new HttpCredentials("user", "pass"));
+    APIResponse response2 = context.request().get(server.EMPTY_PAGE);
+    assertEquals(200, response2.status());
+  }
+
+  @PlaywrightTest
+  @DisplayName("FE-120 should return error with wrong credentials")
+  void shouldReturnErrorWithWrongCredentials(BrowserContext context, TestServer server) {
+    server.setAuth("/empty.html", "user", "pass");
+    context.setHTTPCredentials(new HttpCredentials("user", "wrong"));
+    APIResponse response2 = context.request().get(server.EMPTY_PAGE);
+    assertEquals(401, response2.status());
+  }
 
   @PlaywrightTest
   @DisplayName("FE-121 should support multiple httpCredentials")

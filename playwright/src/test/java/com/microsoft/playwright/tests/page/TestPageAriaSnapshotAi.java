@@ -131,6 +131,7 @@ public class TestPageAriaSnapshotAi {
     expectToContainYaml(snapshot, "\n" +
         "    - navigation [ref=e2]:\n" +
         "      - iframe [ref=e3]:\n" +
+        "        - /baseURI: about:blank\n" +
         "        - list [ref=f1e2]:\n" +
         "          - listitem [ref=f1e3]\n" +
         "  ");
@@ -146,12 +147,16 @@ public class TestPageAriaSnapshotAi {
     expectToContainYaml(snapshot, "\n" +
         "    - generic [active] [ref=e1]:\n" +
         "      - iframe [ref=e2]:\n" +
+        "        - /baseURI: " + server.PREFIX + "/frames/two-frames.html\n" +
         "        - generic [ref=f1e1]:\n" +
         "          - iframe [ref=f1e2]:\n" +
+        "            - /baseURI: " + server.PREFIX + "/frames/frame.html\n" +
         "            - generic [ref=f3e1]: Hi, I'm frame\n" +
         "          - iframe [ref=f1e3]:\n" +
+        "            - /baseURI: " + server.PREFIX + "/frames/frame.html\n" +
         "            - generic [ref=f4e1]: Hi, I'm frame\n" +
         "      - iframe [ref=e3]:\n" +
+        "        - /baseURI: " + server.PREFIX + "/frames/frame.html\n" +
         "        - generic [ref=f2e1]: Hi, I'm frame\n" +
         "  ");
 
@@ -187,6 +192,17 @@ public class TestPageAriaSnapshotAi {
       "    iframe.textContent = 'Your browser does not support frames';\n" +
       "}");
     assertEquals(snapshot, snapshotForAI(page));
+
+    page.frameLocator("iframe[name=\"2frames\"]").locator("body").evaluate("(body, baseURI) => {\n" +
+      "  body.innerHTML = `<base href=\"${baseURI}\"><a style=\"cursor: pointer\" href=\"${baseURI}guide?query=1#section\">Guide</a>`;\n" +
+      "}", server.CROSS_PROCESS_PREFIX + "/docs/");
+    expectToContainYaml(snapshotForAI(page), "\n" +
+      "    - generic [active] [ref=e1]:\n" +
+      "      - iframe [ref=e2]:\n" +
+      "        - /baseURI: " + server.CROSS_PROCESS_PREFIX + "/docs/\n" +
+      "        - link \"Guide\" [ref=f1e4] [cursor=pointer]:\n" +
+      "          - /url: guide?query=1#section\n" +
+      "  ");
   }
 
   @PlaywrightTest
@@ -238,9 +254,11 @@ public class TestPageAriaSnapshotAi {
         "    - list [ref=e2]:\n" +
         "      - listitem [ref=e3]:\n" +
         "        - iframe [ref=e4]:\n" +
+        "          - /baseURI: about:blank\n" +
         "          - button \"button1\" [ref=f1e2]\n" +
         "      - listitem [ref=e5]:\n" +
         "        - iframe [ref=e6]:\n" +
+        "          - /baseURI: about:blank\n" +
         "          - button \"button2\" [ref=f2e2]\n" +
         "  ");
 
@@ -250,6 +268,7 @@ public class TestPageAriaSnapshotAi {
         "      - listitem [ref=e3]\n" +
         "      - listitem [ref=e5]:\n" +
         "        - iframe [ref=e6]:\n" +
+        "          - /baseURI: about:blank\n" +
         "          - button \"button2\" [ref=f2e2]\n" +
         "  ");
     assertThat(page.getByRef("f2e2")).hasText("button2");
@@ -263,9 +282,11 @@ public class TestPageAriaSnapshotAi {
         "    - list [ref=e2]:\n" +
         "      - listitem [ref=e3]:\n" +
         "        - iframe [ref=e7]:\n" +
+        "          - /baseURI: about:blank\n" +
         "          - button \"button1\" [ref=f3e2]\n" +
         "      - listitem [ref=e5]:\n" +
         "        - iframe [ref=e6]:\n" +
+        "          - /baseURI: about:blank\n" +
         "          - button \"button2\" [ref=f2e2]\n" +
         "  ");
     assertThat(page.getByRef("f3e2")).hasText("button1");
@@ -665,6 +686,46 @@ public class TestPageAriaSnapshotAi {
   }
 
   @PlaywrightTest
+  @DisplayName("AR-174 should shorten links without changing their targets in ai mode")
+  void shouldShortenLinksWithoutChangingTheirTargetsInAiMode(Page page, TestServer server) {
+    page.navigate(server.EMPTY_PAGE);
+    page.setContent("\n" +
+      "    <base href=\"" + server.PREFIX + "/docs/\">\n" +
+      "    <style>a { cursor: pointer; }</style>\n" +
+      "    <a href=\"" + server.PREFIX + "/docs/guide?query=1#section\">Guide</a>\n" +
+      "    <a href=\"" + server.PREFIX + "/other?query=2#section\">Other</a>\n" +
+      "    <a href=\"" + server.CROSS_PROCESS_PREFIX + "/docs/guide?query=3#section\">External</a>\n" +
+      "    <a href=\"" + server.PREFIX + "/docs/part:one\">Colon</a>\n" +
+      "    <a href=\"" + server.PREFIX + "//other/path\">Double slash</a>\n" +
+      "    <a href=\"?query=4#section\">Query</a>\n" +
+      "    <a href=\"#section\">Fragment</a>\n" +
+      "    <a href=\"mailto:hello@example.com\">Email</a>\n" +
+      "  ");
+    expectToContainYaml(snapshotForAI(page), "\n" +
+      "    - generic [active] [ref=e1]:\n" +
+      "      - link \"Guide\" [ref=e2] [cursor=pointer]:\n" +
+      "        - /url: guide?query=1#section\n" +
+      "      - link \"Other\" [ref=e3] [cursor=pointer]:\n" +
+      "        - /url: /other?query=2#section\n" +
+      "      - link \"External\" [ref=e4] [cursor=pointer]:\n" +
+      "        - /url: " + server.CROSS_PROCESS_PREFIX + "/docs/guide?query=3#section\n" +
+      "      - link \"Colon\" [ref=e5] [cursor=pointer]:\n" +
+      "        - /url: /docs/part:one\n" +
+      "      - link \"Double slash\" [ref=e6] [cursor=pointer]:\n" +
+      "        - /url: " + server.PREFIX + "//other/path\n" +
+      "      - link \"Query\" [ref=e7] [cursor=pointer]:\n" +
+      "        - /url: \"?query=4#section\"\n" +
+      "      - link \"Fragment\" [ref=e8] [cursor=pointer]:\n" +
+      "        - /url: \"#section\"\n" +
+      "      - link \"Email\" [ref=e9] [cursor=pointer]:\n" +
+      "        - /url: mailto:hello@example.com\n" +
+      "  ");
+    assertTrue(page.locator("body").ariaSnapshot().contains("/url: " + server.PREFIX + "/docs/guide?query=1#section"));
+    page.locator("base").evaluate("base => base.setAttribute('href', location.href)");
+    assertTrue(snapshotForAI(page).contains("/url: /docs/guide?query=1#section"));
+  }
+
+  @PlaywrightTest
   @DisplayName("AR-073 should gracefully fallback when child frame cant be captured")
   void shouldGracefullyFallbackWhenChildFrameCantBeCaptured(Page page, TestServer server) {
     page.setContent("\n" +
@@ -802,6 +863,7 @@ public class TestPageAriaSnapshotAi {
         "    - generic [ref=e1]:\n" +
         "      - textbox \"Regular input\" [ref=e2]\n" +
         "      - iframe [active] [ref=e3]:\n" +
+        "        - /baseURI: data:text/html,<input id='iframe-input' placeholder='Input in iframe'>\n" +
         "        - textbox \"Input in iframe\" [active] [ref=f1e2]\n" +
         "  ");
   }
@@ -844,6 +906,7 @@ public class TestPageAriaSnapshotAi {
         "    - generic [ref=e1]:\n" +
         "      - textbox \"Regular input\" [ref=e2]\n" +
         "      - iframe [active] [ref=e3] [cursor=pointer]:\n" +
+        "        - /baseURI: data:text/html,<input id='iframe-input' placeholder='Input in iframe'/>\n" +
         "        - textbox \"Input in iframe\" [active] [ref=f1e2]\n" +
         "  ");
   }
@@ -868,10 +931,13 @@ public class TestPageAriaSnapshotAi {
         "    - generic [active] [ref=e1]:\n" +
         "      - generic [ref=e2]:\n" +
         "        - iframe [ref=e3]:\n" +
+        "          - /baseURI: " + server.PREFIX + "/frame-one.html\n" +
         "          - button \"Button one\" [ref=f1e2]\n" +
         "        - iframe [ref=e4]:\n" +
+        "          - /baseURI: " + server.PREFIX + "/frame-two.html\n" +
         "          - button \"Button two\" [ref=f2e2]\n" +
         "      - iframe [ref=e5]:\n" +
+        "        - /baseURI: " + server.PREFIX + "/frame-three.html\n" +
         "        - button \"Button three\" [ref=f3e2]\n" +
         "  ");
     assertThat(page.getByRef("f2e2")).hasText("Button two");
@@ -909,9 +975,11 @@ public class TestPageAriaSnapshotAi {
 
     expectToContainYaml(snapshotForAI(page), "\n" +
         "    - iframe [ref=e2]:\n" +
+        "      - /baseURI: " + server.PREFIX + "/frame-with-iframe.html\n" +
         "      - generic [ref=f1e1]:\n" +
         "        - button \"In frame\" [ref=f1e2]\n" +
         "        - iframe [ref=f1e3]:\n" +
+        "          - /baseURI: " + server.PREFIX + "/frame-with-iframe.html\n" +
         "          - button \"In iframe\" [ref=f2e2]\n" +
         "  ");
     assertThat(page.getByRef("f1e2")).hasText("In frame");
@@ -940,7 +1008,9 @@ public class TestPageAriaSnapshotAi {
 
     expectToContainYaml(snapshotForAI(page), "\n" +
         "    - iframe [ref=e2]:\n" +
+        "      - /baseURI: " + server.PREFIX + "/inner-frameset.html\n" +
         "      - iframe [ref=f1e3]:\n" +
+        "        - /baseURI: " + server.PREFIX + "/leaf.html\n" +
         "        - button \"Leaf button\" [ref=f2e2]\n" +
         "  ");
     assertThat(page.getByRef("f2e2")).hasText("Leaf button");
@@ -1142,6 +1212,7 @@ public class TestPageAriaSnapshotAi {
     String snapshot = snapshotForAI(page);
     expectToContainYaml(snapshot, "\n" +
         "    - iframe [ref=e2]:\n" +
+        "      - /baseURI: about:blank\n" +
         "      - button \"Visible\" [ref=f1e2]\n" +
         "  ");
     assertFalse(snapshot.contains("Hidden"));

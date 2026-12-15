@@ -5,4 +5,4 @@
 #   git log <commit>..main --oneline -- tests/page tests/library tests/registry.md
 #   git diff <commit>..main -- tests/page tests/library tests/registry.md
 # and move this line forward together with the registry copy and the ports.
-a804c193562095b0da20e5d4679fa87e4c8e5563 2026-11-27 docs(python): fix async/sync mistakes in Python code snippets (#44410)
+68a499409d3523ae49406be15f3d0781434f6753 2026-12-10 cherry-pick(#44689): docs: restore and update getting-started-cli and getting-started-mcp guides

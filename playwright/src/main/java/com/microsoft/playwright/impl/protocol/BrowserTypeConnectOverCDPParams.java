@@ -30,4 +30,6 @@ public class BrowserTypeConnectOverCDPParams {
   public Double maxPageAttachTime;
   public String artifactsDir;
   public byte[] transport;
+  public List<SelectorEngine> selectorEngines;
+  public String testIdAttributeName;
 }
