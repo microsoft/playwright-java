@@ -5,4 +5,4 @@
 #   git log <commit>..main --oneline -- tests/page tests/library tests/registry.md
 #   git diff <commit>..main -- tests/page tests/library tests/registry.md
 # and move this line forward together with the registry copy and the ports.
-38e4388dba59ddd255f3394efd8b09b599795f6a 2026-12-10 fix(fetch): parse cookie expiry dates in UTC (#44686)
+29b1028174c0ccb9654d2353504b0bf101b4e871 2026-12-09 feat(firefox): roll to r1586 (#44632)
