@@ -36,10 +36,6 @@ class Errors {
   // java: class AbortError is not ported, there is no AbortSignal.
 
   static boolean isTargetClosedError(Throwable error) {
-    // java: protocol details wrap the original typed exception.
-    if (error instanceof ServerErrorWithDetails) {
-      return isTargetClosedError(error.getCause());
-    }
     return error instanceof TargetClosedError;
   }
 

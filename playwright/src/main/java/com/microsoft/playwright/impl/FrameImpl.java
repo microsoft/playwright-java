@@ -36,7 +36,6 @@ import java.util.Set;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
-import static com.microsoft.playwright.impl.Errors.isTargetClosedError;
 import static com.microsoft.playwright.impl.isomorphic.LocatorUtils.*;
 import static com.microsoft.playwright.impl.Serialization.deserialize;
 import static com.microsoft.playwright.impl.Serialization.gson;
@@ -930,10 +929,9 @@ public class FrameImpl extends ChannelOwner implements Frame {
         FrameExpectResult result = new FrameExpectResult();
         result.matches = !params.isNot;
         return result;
-      } catch (ServerErrorWithDetails | TargetClosedError e) {
-        // java: no AbortSignal, so no AbortError branch; a closed target may have no protocol details.
-        ServerErrorWithDetails serverError = e instanceof ServerErrorWithDetails ? (ServerErrorWithDetails) e : null;
-        FrameExpectErrorDetails details = serverError == null ? new FrameExpectErrorDetails() : gson().fromJson(serverError.errorDetails(), FrameExpectErrorDetails.class);
+      } catch (ServerErrorWithDetails e) {
+        // java: no AbortSignal, so no AbortError branch; only an error with details is a PlaywrightError of the server.
+        FrameExpectErrorDetails details = gson().fromJson(e.errorDetails(), FrameExpectErrorDetails.class);
         FrameExpectResult.ExpectReceived received = null;
         if (details.received != null) {
           received = new FrameExpectResult.ExpectReceived();
@@ -941,13 +939,12 @@ public class FrameImpl extends ChannelOwner implements Frame {
           received.value = details.received.value != null && !"undefined".equals(details.received.value.v) ? parseResult(details.received.value) : MatcherUtils.UNDEFINED;
           received.ariaSnapshot = details.received.ariaSnapshot;
         }
-        String customErrorMessage = details.customErrorMessage != null ? details.customErrorMessage : isTargetClosedError(e) ? e.getMessage() : null;
         FrameExpectResult result = new FrameExpectResult();
         result.matches = params.isNot;
         result.received = received;
-        result.log = serverError == null ? new ArrayList<>() : serverError.log();
+        result.log = e.log();
         result.timedOut = details.timedOut;
-        result.errorMessage = customErrorMessage != null && !customErrorMessage.isEmpty() ? "Error: " + customErrorMessage : null;
+        result.errorMessage = details.customErrorMessage != null ? "Error: " + details.customErrorMessage : null;
         return result;
       }
     }, title, false);
