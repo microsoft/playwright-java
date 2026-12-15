@@ -41,6 +41,20 @@ download() {
   fi
 }
 
+# Extracts files from a zip archive into a directory, without the directories of the archive.
+extract_zip() {
+  local archive=$1
+  local dest=$2
+  shift 2
+  if [[ "$(uname)" == MINGW* ]]; then
+    # Git for Windows does not include unzip since 2.56.1.windows.2.
+    # See https://github.com/git-for-windows/git/issues/6585.
+    (cd "$dest" && 7z e "$archive" "$@" > /dev/null)
+  else
+    unzip -joq "$archive" "$@" -d "$dest"
+  fi
+}
+
 ROOT="$(cd .. && pwd)"
 UPSTREAM_URL="https://github.com/microsoft/playwright.git"
 UPSTREAM_DIR="$ROOT/.upstream"
@@ -153,8 +167,7 @@ do
   NODE_ARCHIVE="$TMP_DIR/$NODE_DIR.$ARCHIVE"
   download "https://nodejs.org/dist/v$NODE_VERSION/$NODE_DIR.$ARCHIVE" "$NODE_ARCHIVE"
   if [[ $ARCHIVE == "zip" ]]; then
-    unzip -joq "$NODE_ARCHIVE" "$NODE_DIR/node.exe" -d "$DEST"
-    unzip -joq "$NODE_ARCHIVE" "$NODE_DIR/LICENSE" -d "$DEST"
+    extract_zip "$NODE_ARCHIVE" "$DEST" "$NODE_DIR/node.exe" "$NODE_DIR/LICENSE"
   else
     tar -xzf "$NODE_ARCHIVE" -C "$DEST" --strip-components=2 "$NODE_DIR/bin/node"
     tar -xzf "$NODE_ARCHIVE" -C "$DEST" --strip-components=1 "$NODE_DIR/LICENSE"
