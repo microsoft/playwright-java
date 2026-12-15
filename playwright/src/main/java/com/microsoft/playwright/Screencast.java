@@ -41,6 +41,14 @@ public interface Screencast {
     public @Nullable Consumer<ScreencastFrame> onFrame;
     /**
      * Path where the video should be saved when the screencast is stopped. When provided, video recording is started.
+     *
+     * <p> The file extension selects the video format:
+     * <ul>
+     * <li> {@code .webm} records VP9 video in a WebM file. All browsers support this format.</li>
+     * <li> {@code .mp4} records AV1 video in an MP4 file with the built-in encoder of the browser. Only Chromium supports this
+     * format, other browsers throw an error. The video keeps the aspect ratio of the page and fits into {@code size}. {@code
+     * quality} does not apply to it.</li>
+     * </ul>
      */
     public @Nullable Path path;
     /**
@@ -75,6 +83,14 @@ public interface Screencast {
     }
     /**
      * Path where the video should be saved when the screencast is stopped. When provided, video recording is started.
+     *
+     * <p> The file extension selects the video format:
+     * <ul>
+     * <li> {@code .webm} records VP9 video in a WebM file. All browsers support this format.</li>
+     * <li> {@code .mp4} records AV1 video in an MP4 file with the built-in encoder of the browser. Only Chromium supports this
+     * format, other browsers throw an error. The video keeps the aspect ratio of the page and fits into {@code size}. {@code
+     * quality} does not apply to it.</li>
+     * </ul>
      */
     public StartOptions setPath(Path path) {
       this.path = path;

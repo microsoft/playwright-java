@@ -22,6 +22,7 @@ import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.microsoft.playwright.fixtures.EnabledOnBrowser;
 import com.microsoft.playwright.fixtures.PlaywrightTest;
+import com.microsoft.playwright.options.CDPEvent;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -32,6 +33,26 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @EnabledOnBrowser(value = CHROMIUM, reason = "Chrome Devtools Protocol supported by chromium only")
 public class TestBrowserContextCDPSession {
+
+  @PlaywrightTest
+  void shouldRemoveTypedEventListenersWithoutChangingRawEvents(Page page, Server server) {
+    CDPSession session = page.context().newCDPSession(page);
+    session.send("Network.enable");
+    List<CDPEvent> typed = new ArrayList<>();
+    List<JsonObject> raw = new ArrayList<>();
+    Consumer<CDPEvent> listener = typed::add;
+    session.onEvent(listener);
+    session.on("event", raw::add);
+    page.navigate(server.EMPTY_PAGE);
+    assertFalse(typed.isEmpty());
+    assertEquals(typed.size(), raw.size());
+    session.offEvent(listener);
+    typed.clear();
+    raw.clear();
+    page.navigate(server.EMPTY_PAGE);
+    assertTrue(typed.isEmpty());
+    assertFalse(raw.isEmpty());
+  }
 
   @PlaywrightTest
   void shouldRespectTimeoutOption(Page page) {

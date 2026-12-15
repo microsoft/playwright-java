@@ -22,6 +22,7 @@ import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.CDPSession;
 import com.microsoft.playwright.Page;
+import com.microsoft.playwright.options.CDPEvent;
 import com.microsoft.playwright.PlaywrightException;
 import com.microsoft.playwright.fixtures.BrowserName;
 import com.microsoft.playwright.fixtures.EnabledOnBrowser;
@@ -153,19 +154,19 @@ public class TestSession {
   void shouldEmitEventForEachCDPEvent(Page page, TestServer server) {
     CDPSession client = page.context().newCDPSession(page);
     client.send("Network.enable");
-    List<JsonObject> events = new ArrayList<>();
-    client.on("event", event -> events.add(event));
+    List<CDPEvent> events = new ArrayList<>();
+    client.onEvent(event -> events.add(event));
     page.navigate(server.EMPTY_PAGE);
     assertTrue(events.size() > 0);
-    JsonObject requestEvent = null;
-    for (JsonObject e : events) {
-      if (e.get("method").getAsString().equals("Network.requestWillBeSent")) {
+    CDPEvent requestEvent = null;
+    for (CDPEvent e : events) {
+      if (e.method.equals("Network.requestWillBeSent")) {
         requestEvent = e;
         break;
       }
     }
     assertNotNull(requestEvent);
-    assertEquals(server.EMPTY_PAGE, requestEvent.getAsJsonObject("params").getAsJsonObject("request").get("url").getAsString());
+    assertEquals(server.EMPTY_PAGE, requestEvent.params.getAsJsonObject("request").get("url").getAsString());
   }
 
   @PlaywrightTest

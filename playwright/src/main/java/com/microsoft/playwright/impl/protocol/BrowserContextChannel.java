@@ -65,10 +65,6 @@ public class BrowserContextChannel {
     return owner.sendMessage("newPage", params, BrowserContextNewPageResult.class, timeout);
   }
 
-  public BrowserContextNewPageResult newPage(Double timeout) {
-    return newPage(new BrowserContextNewPageParams(), timeout);
-  }
-
   public void registerSelectorEngine(BrowserContextRegisterSelectorEngineParams params, Double timeout) {
     owner.sendMessage("registerSelectorEngine", params, timeout);
   }

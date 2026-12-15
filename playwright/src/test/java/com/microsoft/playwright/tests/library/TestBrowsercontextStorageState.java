@@ -672,19 +672,17 @@ public class TestBrowsercontextStorageState {
       "            keyPath: 'taskTitle',\n" +
       "            records: [\n" +
       "              {\n" +
-      "                valueEncoded: {\n" +
-      "                  id: 1,\n" +
-      "                  o: [\n" +
-      "                    { k: 'taskTitle', v: 'Pet the cat' },\n" +
-      "                    { k: 'hours', v: '1' },\n" +
-      "                    { k: 'minutes', v: '1' },\n" +
-      "                    { k: 'day', v: '01' },\n" +
-      "                    { k: 'month', v: 'January' },\n" +
-      "                    { k: 'year', v: '2025' },\n" +
-      "                    { k: 'notified', v: 'no' },\n" +
-      "                    { k: 'binaryTitle', v: { ab: { b: 'UGV0IHRoZSBjYXQ=' } }, }\n" +
-      "                  ]\n" +
-      "                },\n" +
+      "                valueEncoded: [\n" +
+      "                  'o',\n" +
+      "                  'taskTitle', 'Pet the cat',\n" +
+      "                  'hours', '1',\n" +
+      "                  'minutes', '1',\n" +
+      "                  'day', '01',\n" +
+      "                  'month', 'January',\n" +
+      "                  'year', '2025',\n" +
+      "                  'notified', 'no',\n" +
+      "                  'binaryTitle', { ab: { b: 'UGV0IHRoZSBjYXQ=' } },\n" +
+      "                ],\n" +
       "              },\n" +
       "            ],\n" +
       "            indexes: [\n" +
@@ -827,6 +825,66 @@ public class TestBrowsercontextStorageState {
         asList("set", mapOf("set", asList(1, 2))),
         asList("zero", 0)), entries);
     }
+  }
+
+  @PlaywrightTest
+  @DisplayName("ST-033 should read IndexedDB values in the encoding of older versions")
+  void shouldReadIndexedDBValuesInTheEncodingOfOlderVersions(ContextFactory contextFactory, TestServer server) {
+    String storageState = js("{\n" +
+      "  cookies: [],\n" +
+      "  origins: [{\n" +
+      "    origin: '" + server.PREFIX + "',\n" +
+      "    localStorage: [],\n" +
+      "    indexedDB: [{\n" +
+      "      name: 'db',\n" +
+      "      version: 1,\n" +
+      "      stores: [{\n" +
+      "        name: 'store',\n" +
+      "        autoIncrement: false,\n" +
+      "        indexes: [],\n" +
+      "        records: [{\n" +
+      "          key: 'key',\n" +
+      // The ids are not the numbers in the order of serialization.
+      "          valueEncoded: {\n" +
+      "            id: 1,\n" +
+      "            o: [\n" +
+      "              { k: 'list', v: { id: 3, a: [1, { d: '2020-01-01T00:00:00.000Z' }] } },\n" +
+      "              { k: 'self', v: { ref: 1 } },\n" +
+      "              { k: 'map', v: { id: 5, m: [{ k: 'mk', v: { ref: 3 } }] } },\n" +
+      "              { k: 'set', v: { id: 6, s: ['item'] } },\n" +
+      "              { k: 'sameSet', v: { ref: 6 } },\n" +
+      "            ],\n" +
+      "          },\n" +
+      "        }],\n" +
+      "      }],\n" +
+      "    }],\n" +
+      "  }],\n" +
+      "}").toString();
+    BrowserContext context = contextFactory.newContext(new Browser.NewContextOptions().setStorageState(storageState));
+    Page page = context.newPage();
+    page.navigate(server.EMPTY_PAGE);
+    Object result = page.evaluate("async () => {\n" +
+      "  const db = await new Promise((resolve, reject) => {\n" +
+      "    const request = indexedDB.open('db', 1);\n" +
+      "    request.onerror = () => reject(request.error);\n" +
+      "    request.onsuccess = () => resolve(request.result);\n" +
+      "  });\n" +
+      "  const request = db.transaction('store', 'readonly').objectStore('store').get('key');\n" +
+      "  const value = await new Promise((resolve, reject) => {\n" +
+      "    request.onsuccess = () => resolve(request.result);\n" +
+      "    request.onerror = () => reject(request.error);\n" +
+      "  });\n" +
+      "  db.close();\n" +
+      "  return {\n" +
+      "    list: [value.list[0], value.list[1].toISOString()],\n" +
+      "    self: value.self === value,\n" +
+      "    map: value.map.get('mk') === value.list,\n" +
+      "    set: [...value.set],\n" +
+      "    sameSet: value.sameSet === value.set,\n" +
+      "  };\n" +
+      "}");
+    assertEquals(mapOf("list", asList(1, "2020-01-01T00:00:00.000Z"), "self", true,
+      "map", true, "set", asList("item"), "sameSet", true), result);
   }
 
   @PlaywrightTest

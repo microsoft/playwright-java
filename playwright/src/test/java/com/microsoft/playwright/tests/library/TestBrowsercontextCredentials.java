@@ -67,6 +67,41 @@ public class TestBrowsercontextCredentials {
   }
 
   @PlaywrightTest
+  @DisplayName("AU-002 should work with setHTTPCredentials")
+  void shouldWorkWithSetHTTPCredentials(Browser browser, TestServer server, Boolean failsOn401) {
+    server.setAuth("/empty.html", "user", "pass");
+    BrowserContext context = browser.newContext();
+    Page page = context.newPage();
+    Object responseOrError = gotoOrError(page, server.EMPTY_PAGE);
+    if (failsOn401) {
+      assertTrue(((PlaywrightException) responseOrError).getMessage().contains("net::ERR_INVALID_AUTH_CREDENTIALS"));
+    } else {
+      assertEquals(401, ((Response) responseOrError).status());
+    }
+    context.setHTTPCredentials(new HttpCredentials("user", "pass"));
+    Response response = page.reload();
+    assertEquals(200, response.status());
+    context.close();
+  }
+
+  @PlaywrightTest
+  @DisplayName("AU-003 should work with setHTTPCredentials and multiple credentials")
+  void shouldWorkWithSetHTTPCredentialsAndMultipleCredentials(Browser browser, TestServer server) {
+    server.setAuth("/empty.html", "user1", "pass1");
+    BrowserContext context = browser.newContext();
+    Page page = context.newPage();
+    context.setHTTPCredentials(Arrays.asList(
+      new HttpCredentials("user1", "pass1").setOrigin(server.PREFIX),
+      new HttpCredentials("user2", "pass2").setOrigin(server.CROSS_PROCESS_PREFIX)));
+    Response response1 = page.navigate(server.EMPTY_PAGE);
+    assertEquals(200, response1.status());
+    // Wrong credentials are picked for the other origin.
+    Response response2 = page.navigate(server.CROSS_PROCESS_PREFIX + "/empty.html");
+    assertEquals(401, response2.status());
+    context.close();
+  }
+
+  @PlaywrightTest
   @DisplayName("AU-004 should work with correct credentials @smoke")
   void shouldWorkWithCorrectCredentials(Browser browser, TestServer server) {
     server.setAuth("/empty.html", "user", "pass");

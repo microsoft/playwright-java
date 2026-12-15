@@ -107,7 +107,7 @@ public interface BrowserContext extends AutoCloseable {
    *
    * <p> <strong>NOTE:</strong> When no {@link com.microsoft.playwright.Page#onDialog Page.onDialog()} or {@link
    * com.microsoft.playwright.BrowserContext#onDialog BrowserContext.onDialog()} listeners are present, all dialogs are
-   * automatically dismissed.
+   * automatically dismissed, except {@code beforeunload} dialogs, which are automatically accepted.
    */
   void onDialog(Consumer<Dialog> handler);
   /**
@@ -357,6 +357,20 @@ public interface BrowserContext extends AutoCloseable {
      */
     public GrantPermissionsOptions setOrigin(String origin) {
       this.origin = origin;
+      return this;
+    }
+  }
+  class NewPageOptions {
+    /**
+     * Whether to open the page in the background, without selecting it and bringing it to front. Defaults to {@code false}.
+     */
+    public @Nullable Boolean background;
+
+    /**
+     * Whether to open the page in the background, without selecting it and bringing it to front. Defaults to {@code false}.
+     */
+    public NewPageOptions setBackground(boolean background) {
+      this.background = background;
       return this;
     }
   }
@@ -1005,7 +1019,15 @@ public interface BrowserContext extends AutoCloseable {
    *
    * @since v1.8
    */
-  Page newPage();
+  default Page newPage() {
+    return newPage(null);
+  }
+  /**
+   * Creates a new page in the browser context.
+   *
+   * @since v1.8
+   */
+  Page newPage(@Nullable NewPageOptions options);
   /**
    * Returns all open pages in the context.
    *
@@ -1515,6 +1537,28 @@ public interface BrowserContext extends AutoCloseable {
    * @since v1.8
    */
   void setGeolocation(@Nullable Geolocation geolocation);
+  /**
+   * Sets the credentials for HTTP authentication for this browser context.
+   *
+   * <p> <strong>NOTE:</strong> Browsers may cache credentials per origin after a successful authentication, so changing credentials for an origin that
+   * has already been authenticated may have no effect.
+   *
+   * @param httpCredentials Pass an array to use different credentials for different origins. The first entry that matches the request origin is
+   * used, and entries with no origin match any request.
+   * @since v1.8
+   */
+  void setHTTPCredentials(HttpCredentials httpCredentials);
+  /**
+   * Sets the credentials for HTTP authentication for this browser context.
+   *
+   * <p> <strong>NOTE:</strong> Browsers may cache credentials per origin after a successful authentication, so changing credentials for an origin that
+   * has already been authenticated may have no effect.
+   *
+   * @param httpCredentials Pass an array to use different credentials for different origins. The first entry that matches the request origin is
+   * used, and entries with no origin match any request.
+   * @since v1.8
+   */
+  void setHTTPCredentials(List<HttpCredentials> httpCredentials);
   /**
    *
    *

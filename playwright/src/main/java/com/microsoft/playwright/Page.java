@@ -138,7 +138,7 @@ public interface Page extends AutoCloseable {
    *
    * <p> <strong>NOTE:</strong> When no {@link com.microsoft.playwright.Page#onDialog Page.onDialog()} or {@link
    * com.microsoft.playwright.BrowserContext#onDialog BrowserContext.onDialog()} listeners are present, all dialogs are
-   * automatically dismissed.
+   * automatically dismissed, except {@code beforeunload} dialogs, which are automatically accepted.
    */
   void onDialog(Consumer<Dialog> handler);
   /**
@@ -2131,6 +2131,20 @@ public interface Page extends AutoCloseable {
       return this;
     }
   }
+  class PageErrorsOptions {
+    /**
+     * Controls which errors are returned:
+     */
+    public @Nullable PageErrorsFilter filter;
+
+    /**
+     * Controls which errors are returned:
+     */
+    public PageErrorsOptions setFilter(PageErrorsFilter filter) {
+      this.filter = filter;
+      return this;
+    }
+  }
   class LocatorOptions {
     /**
      * Narrows down the results of the method to those which contain elements matching this relative locator. For example,
@@ -3188,6 +3202,67 @@ public interface Page extends AutoCloseable {
      * methods.
      */
     public AriaSnapshotOptions setTimeout(double timeout) {
+      this.timeout = timeout;
+      return this;
+    }
+  }
+  class AriaSnapshotJSONOptions {
+    /**
+     * When {@code true}, includes each element's bounding box as a {@code box} property with {@code x}, {@code y}, {@code
+     * width} and {@code height}. Coordinates are relative to the viewport, in CSS pixels, as returned by <a
+     * href="https://developer.mozilla.org/en-US/docs/Web/API/Element/getBoundingClientRect">{@code
+     * Element.getBoundingClientRect()}</a>. Defaults to {@code false}.
+     */
+    public @Nullable Boolean boxes;
+    /**
+     * When specified, limits the depth of the snapshot.
+     */
+    public @Nullable Integer depth;
+    /**
+     * When set to {@code "ai"}, returns a snapshot optimized for AI consumption: including element references like {@code
+     * [ref=e2]} and snapshots of {@code <iframe>}s. Defaults to {@code "default"}.
+     */
+    public @Nullable AriaSnapshotMode mode;
+    /**
+     * Maximum time in milliseconds. Defaults to {@code 30000} (30 seconds). Pass {@code 0} to disable timeout. The default
+     * value can be changed by using the {@link com.microsoft.playwright.BrowserContext#setDefaultTimeout
+     * BrowserContext.setDefaultTimeout()} or {@link com.microsoft.playwright.Page#setDefaultTimeout Page.setDefaultTimeout()}
+     * methods.
+     */
+    public @Nullable Double timeout;
+
+    /**
+     * When {@code true}, includes each element's bounding box as a {@code box} property with {@code x}, {@code y}, {@code
+     * width} and {@code height}. Coordinates are relative to the viewport, in CSS pixels, as returned by <a
+     * href="https://developer.mozilla.org/en-US/docs/Web/API/Element/getBoundingClientRect">{@code
+     * Element.getBoundingClientRect()}</a>. Defaults to {@code false}.
+     */
+    public AriaSnapshotJSONOptions setBoxes(boolean boxes) {
+      this.boxes = boxes;
+      return this;
+    }
+    /**
+     * When specified, limits the depth of the snapshot.
+     */
+    public AriaSnapshotJSONOptions setDepth(int depth) {
+      this.depth = depth;
+      return this;
+    }
+    /**
+     * When set to {@code "ai"}, returns a snapshot optimized for AI consumption: including element references like {@code
+     * [ref=e2]} and snapshots of {@code <iframe>}s. Defaults to {@code "default"}.
+     */
+    public AriaSnapshotJSONOptions setMode(AriaSnapshotMode mode) {
+      this.mode = mode;
+      return this;
+    }
+    /**
+     * Maximum time in milliseconds. Defaults to {@code 30000} (30 seconds). Pass {@code 0} to disable timeout. The default
+     * value can be changed by using the {@link com.microsoft.playwright.BrowserContext#setDefaultTimeout
+     * BrowserContext.setDefaultTimeout()} or {@link com.microsoft.playwright.Page#setDefaultTimeout Page.setDefaultTimeout()}
+     * methods.
+     */
+    public AriaSnapshotJSONOptions setTimeout(double timeout) {
       this.timeout = timeout;
       return this;
     }
@@ -6106,7 +6181,16 @@ public interface Page extends AutoCloseable {
    *
    * @since v1.56
    */
-  List<String> pageErrors();
+  default List<String> pageErrors() {
+    return pageErrors(null);
+  }
+  /**
+   * Returns up to (currently) 200 last page errors from this page. See {@link com.microsoft.playwright.Page#onPageError
+   * Page.onPageError()} for more details.
+   *
+   * @since v1.56
+   */
+  List<String> pageErrors(@Nullable PageErrorsOptions options);
   /**
    * The method returns an element locator that can be used to perform actions on this page / frame. Locator is resolved to
    * the element immediately before performing an action, so a series of actions on the same locator can in fact be performed
@@ -7814,6 +7898,24 @@ public interface Page extends AutoCloseable {
    * @since v1.59
    */
   String ariaSnapshot(@Nullable AriaSnapshotOptions options);
+  /**
+   * Captures the aria snapshot of the page as a free form JSON object. Returns the same tree as {@link
+   * com.microsoft.playwright.Page#ariaSnapshot Page.ariaSnapshot()}, serialized as a JSON value instead of YAML markup. See
+   * {@link com.microsoft.playwright.Locator#ariaSnapshotJSON Locator.ariaSnapshotJSON()} for the details of the format.
+   *
+   * @since v1.63
+   */
+  default String ariaSnapshotJSON() {
+    return ariaSnapshotJSON(null);
+  }
+  /**
+   * Captures the aria snapshot of the page as a free form JSON object. Returns the same tree as {@link
+   * com.microsoft.playwright.Page#ariaSnapshot Page.ariaSnapshot()}, serialized as a JSON value instead of YAML markup. See
+   * {@link com.microsoft.playwright.Locator#ariaSnapshotJSON Locator.ariaSnapshotJSON()} for the details of the format.
+   *
+   * @since v1.63
+   */
+  String ariaSnapshotJSON(@Nullable AriaSnapshotJSONOptions options);
   /**
    * This method taps an element matching {@code selector} by performing the following steps:
    * <ol>

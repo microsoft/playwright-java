@@ -26,6 +26,7 @@ import com.microsoft.playwright.fixtures.Env;
 import com.microsoft.playwright.fixtures.PlaywrightTest;
 import com.microsoft.playwright.fixtures.TestServer;
 import com.microsoft.playwright.options.ConsoleMessagesFilter;
+import com.microsoft.playwright.options.PageErrorsFilter;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.condition.OS;
 
@@ -397,5 +398,21 @@ public class TestPageEventConsole {
     List<ConsoleMessage> sinceNav = page.consoleMessages();
     assertFalse(sinceNav.stream().map(m -> m.text()).collect(Collectors.toList()).contains("before navigation"));
     assertTrue(sinceNav.stream().map(m -> m.text()).collect(Collectors.toList()).contains("after navigation"));
+  }
+
+  @PlaywrightTest
+  @DisplayName("CM-020 pageErrors since-navigation filter should work")
+  void pageErrorsSinceNavigationFilterShouldWork(Page page, TestServer server) {
+    server.setContent("/page1", "<script>throw new Error('page1 error');</script>", "text/html");
+    server.setContent("/page2", "<script>throw new Error('page2 error');</script>", "text/html");
+    page.navigate(server.PREFIX + "/page1");
+    page.navigate(server.PREFIX + "/page2");
+    List<String> all = page.pageErrors(new Page.PageErrorsOptions().setFilter(PageErrorsFilter.ALL));
+    assertTrue(all.stream().anyMatch(error -> error.contains("page1 error")));
+    assertTrue(all.stream().anyMatch(error -> error.contains("page2 error")));
+    // since-navigation is the default
+    List<String> sinceNav = page.pageErrors();
+    assertFalse(sinceNav.stream().anyMatch(error -> error.contains("page1 error")));
+    assertTrue(sinceNav.stream().anyMatch(error -> error.contains("page2 error")));
   }
 }
