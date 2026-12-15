@@ -41,6 +41,21 @@ download() {
   fi
 }
 
+# Extracts files from the top-level directory of a zip archive into a directory.
+extract_zip() {
+  local archive=$1
+  local dest=$2
+  shift 2
+  if [[ "$OSTYPE" == "msys" || "$OSTYPE" == "cygwin" ]]; then
+    # Git for Windows does not include unzip since 2.56.1.windows.2, and its GNU tar cannot read
+    # zip archives. The bsdtar of Windows can.
+    # See https://github.com/git-for-windows/git/issues/6585.
+    "$SYSTEMROOT/System32/tar.exe" -xf "$archive" -C "$dest" --strip-components=1 "$@"
+  else
+    unzip -joq "$archive" "$@" -d "$dest"
+  fi
+}
+
 ROOT="$(cd .. && pwd)"
 UPSTREAM_URL="https://github.com/microsoft/playwright.git"
 UPSTREAM_DIR="$ROOT/.upstream"
@@ -153,8 +168,7 @@ do
   NODE_ARCHIVE="$TMP_DIR/$NODE_DIR.$ARCHIVE"
   download "https://nodejs.org/dist/v$NODE_VERSION/$NODE_DIR.$ARCHIVE" "$NODE_ARCHIVE"
   if [[ $ARCHIVE == "zip" ]]; then
-    unzip -joq "$NODE_ARCHIVE" "$NODE_DIR/node.exe" -d "$DEST"
-    unzip -joq "$NODE_ARCHIVE" "$NODE_DIR/LICENSE" -d "$DEST"
+    extract_zip "$NODE_ARCHIVE" "$DEST" "$NODE_DIR/node.exe" "$NODE_DIR/LICENSE"
   else
     tar -xzf "$NODE_ARCHIVE" -C "$DEST" --strip-components=2 "$NODE_DIR/bin/node"
     tar -xzf "$NODE_ARCHIVE" -C "$DEST" --strip-components=1 "$NODE_DIR/LICENSE"
