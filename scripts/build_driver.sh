@@ -41,16 +41,15 @@ download() {
   fi
 }
 
-# Extracts files from the top-level directory of a zip archive into a directory.
+# Extracts files from a zip archive into a directory, without the directories of the archive.
 extract_zip() {
   local archive=$1
   local dest=$2
   shift 2
-  if [[ "$OSTYPE" == "msys" || "$OSTYPE" == "cygwin" ]]; then
-    # Git for Windows does not include unzip since 2.56.1.windows.2, and its GNU tar cannot read
-    # zip archives. The bsdtar of Windows can.
+  if [[ "$(uname)" == MINGW* ]]; then
+    # Git for Windows does not include unzip since 2.56.1.windows.2.
     # See https://github.com/git-for-windows/git/issues/6585.
-    "$SYSTEMROOT/System32/tar.exe" -xf "$archive" -C "$dest" --strip-components=1 "$@"
+    (cd "$dest" && 7z e "$archive" "$@" > /dev/null)
   else
     unzip -joq "$archive" "$@" -d "$dest"
   fi
