@@ -95,10 +95,6 @@ public class TestLocatorAssertions {
     assertEquals("Text", e.getExpected().getStringRepresentation());
     assertEquals("Text content", e.getActual().getValue());
     assertTrue(e.getMessage().contains("assertThat(locator).hasText(expected) failed"), e.getMessage());
-
-    page.close();
-    AssertionFailedError closedError = assertThrows(AssertionFailedError.class, () -> assertThat(locator).hasText("Text"));
-    assertTrue(closedError.getMessage().contains("Target page, context or browser has been closed"), closedError.getMessage());
   }
 
   @PlaywrightTest

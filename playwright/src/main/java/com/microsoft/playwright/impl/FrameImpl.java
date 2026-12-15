@@ -36,7 +36,6 @@ import java.util.Set;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
-import static com.microsoft.playwright.impl.Errors.isTargetClosedError;
 import static com.microsoft.playwright.impl.isomorphic.LocatorUtils.*;
 import static com.microsoft.playwright.impl.Serialization.deserialize;
 import static com.microsoft.playwright.impl.Serialization.gson;
@@ -941,13 +940,12 @@ public class FrameImpl extends ChannelOwner implements Frame {
           received.value = details.received.value != null && !"undefined".equals(details.received.value.v) ? parseResult(details.received.value) : MatcherUtils.UNDEFINED;
           received.ariaSnapshot = details.received.ariaSnapshot;
         }
-        String customErrorMessage = details.customErrorMessage != null ? details.customErrorMessage : isTargetClosedError(e) ? e.getMessage() : null;
         FrameExpectResult result = new FrameExpectResult();
         result.matches = params.isNot;
         result.received = received;
         result.log = serverError == null ? new ArrayList<>() : serverError.log();
         result.timedOut = details.timedOut;
-        result.errorMessage = customErrorMessage != null && !customErrorMessage.isEmpty() ? "Error: " + customErrorMessage : null;
+        result.errorMessage = details.customErrorMessage != null && !details.customErrorMessage.isEmpty() ? "Error: " + details.customErrorMessage : null;
         return result;
       }
     }, title, false);
