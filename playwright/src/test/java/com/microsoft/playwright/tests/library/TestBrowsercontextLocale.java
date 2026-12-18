@@ -21,6 +21,7 @@ import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.ConsoleMessage;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.fixtures.BrowserName;
+import com.microsoft.playwright.fixtures.Env;
 import com.microsoft.playwright.fixtures.Fixme;
 import com.microsoft.playwright.fixtures.PlaywrightTest;
 import com.microsoft.playwright.fixtures.TestServer;
@@ -39,13 +40,15 @@ import static org.junit.jupiter.api.Assumptions.assumeFalse;
 public class TestBrowsercontextLocale {
   @PlaywrightTest
   @DisplayName("LC-001 should affect accept-language header @smoke")
-  void shouldAffectAcceptLanguageHeader(Browser browser, TestServer server) throws Exception {
+  void shouldAffectAcceptLanguageHeader(Browser browser, TestServer server, BrowserName browserName) throws Exception {
     BrowserContext context = browser.newContext(new Browser.NewContextOptions().setLocale("fr-CH"));
     Page page = context.newPage();
     CompletableFuture<TestServer.Request> requestFuture = server.waitForRequest("/empty.html");
     page.navigate(server.EMPTY_PAGE);
     TestServer.Request request = requestFuture.get();
-    assertEquals("fr-CH", request.headers.get("accept-language").substring(0, 5));
+    // WebKit on macOS reduces the language in the same way as Safari.
+    String expected = browserName == BrowserName.WEBKIT && Env.isMac ? "fr-FR" : "fr-CH";
+    assertEquals(expected, request.headers.get("accept-language").substring(0, 5));
     context.close();
   }
 
@@ -224,7 +227,12 @@ public class TestBrowsercontextLocale {
       assertEquals("locale:ru-RU", msg.text());
       assertEquals("languages:ru-RU", languages.text());
     }
-    assertTrue(request.headers.get("accept-language").contains("ru-RU"));
+    // WebKit on macOS reduces the language in the same way as Safari.
+    if (browserName == BrowserName.WEBKIT && Env.isMac) {
+      assertEquals("ru", request.headers.get("accept-language"));
+    } else {
+      assertTrue(request.headers.get("accept-language").contains("ru-RU"));
+    }
     context.close();
   }
 
