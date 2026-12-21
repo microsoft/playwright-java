@@ -385,7 +385,6 @@ SE-122      java: concurrent: page.goto while page.click is pending
 # library/browsercontext-basic
 BC-003      java: concurrent: browserContext.newPage while browserContext.newPage is pending
 BC-022      java: concurrent: locator.evaluate while locator.click is pending
-BC-030      Calls browser._channel.defaultUserAgentForTest(), a private protocol command of the Node.js client that the Java API does not expose.
 BC-031      java: concurrent: browserContext.newPage while browserContext.newPage is pending
 # library/browsercontext-pages
 BC-055      Uses playwright.devices['iPhone 6']; Playwright.devices is not in the Java API.
@@ -530,7 +529,6 @@ DC-031      Passes __testHookBeforeCreateBrowser, a JS function, as a launchPers
 DC-032      Passes __testHookBeforeCreateBrowser, a JS function, as a launchPersistentContext option; only an in-process server can receive it.
 DC-034      page.coverage is JavaScript-only (docs langs: js), it is not in the Java API.
 DC-036      Passes __testHookOnConnectToBrowser, a JS function, as a launchPersistentContext option; only an in-process server can receive it.
-DC-038      Calls browser._channel.defaultUserAgentForTest(), an internal of the Node.js client.
 # library/download
 DO-023      java: concurrent: context.close while download.path is pending
 DO-024      java: concurrent: context.close while download.path is pending
@@ -750,3 +748,21 @@ PA-051      java: concurrent: page.close while request.response is pending
 PA-054      java: concurrent: page.close while response.finished is pending
 # library/tap
 TA-008      java: concurrent: elementHandle.evaluate while elementHandle.tap is pending
+
+# Tests added by the roll to 204ed93b685bcf36710f90ee1a8c0c0be6765f78.
+BT-111      TODO harness: needs childProcess with run-server output capture to inspect the exposed SOCKS listener.
+CC-044      TODO harness: needs an HTTP/2 TLS server and a raw connection reset during a session.
+CC-045      TODO harness: needs an HTTP/2 TLS server and a raw connection reset before a response.
+CC-046      TODO harness: needs access to the underlying TCP sockets of the HTTPS server to write an invalid, unencrypted TLS record.
+CR-049      browserContext.serviceWorkers() and the serviceworker event are not in the Java API (docs: langs: js, python).
+ER-023      TODO harness: needs the crash fixture that reaches the browser's internal main-frame session.
+ER-024      TODO harness: needs the crash fixture and toImpl to inspect the server frame tree and emit a late lifecycle event.
+EV-143      Roundtrips Uint32Array values above Integer.MAX_VALUE; Java int[] arguments are Int32Array and cannot express the same unsigned values.
+EV-144      Passes a Node.js Buffer subclass as an argument and checks that the browser receives Uint8Array; Java byte[] arguments are Int8Array, not a Buffer.
+EV-148      Passes a Uint16Array argument with unsigned values; Java short[] arguments are Int16Array and cannot express the same typed array kind.
+EV-149      Uses __testHookAfterEvaluateHandle, a server-side JavaScript function with no Java API or protocol parameter.
+EX-330      Uses a predicate in toHaveURL(), which the Java PageAssertions API does not have.
+RO-207      Uses unrouteAll({ behavior: 'wait' }); BrowserContext.unrouteAll() has no behavior option in the Java API.
+RO-208      Uses unrouteAll({ behavior: 'wait' }); Page.unrouteAll() has no behavior option in the Java API.
+RO-209      Uses unrouteAll({ behavior: 'wait' }); Page.unrouteAll() has no behavior option in the Java API.
+WA-137      java: concurrent: page.waitForTimeout stays pending while another wait and page.close run on the single test thread.

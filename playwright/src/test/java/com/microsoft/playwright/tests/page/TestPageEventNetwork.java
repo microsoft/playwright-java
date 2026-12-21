@@ -232,4 +232,20 @@ public class TestPageEventNetwork {
     PlaywrightException streamingTextError = assertThrows(PlaywrightException.class, () -> streamingResponse.text());
     assertTrue(streamingTextError.getMessage().contains("navigated away"));
   }
+
+  @PlaywrightTest
+  @DisplayName("NE-147 should close WebSocket when the page navigates")
+  void shouldCloseWebSocketWhenThePageNavigates(Page page, TestServer server) throws Exception {
+    page.navigate(server.EMPTY_PAGE);
+    CompletableFuture<com.microsoft.playwright.fixtures.ServerWebSocket> serverSocket = server.waitForWebSocket();
+    com.microsoft.playwright.WebSocket webSocket = page.waitForWebSocket(() ->
+      page.evaluate("host => { window.ws = new WebSocket('ws://' + host + '/ws'); }", server.HOST));
+    serverSocket.get();
+    org.junit.jupiter.api.Assertions.assertFalse(webSocket.isClosed());
+    CompletableFuture<com.microsoft.playwright.WebSocket> closePromise = new CompletableFuture<>();
+    webSocket.onClose(closePromise::complete);
+    page.navigate(server.PREFIX + "/title.html");
+    page.waitForCondition(closePromise::isDone);
+    assertTrue(webSocket.isClosed());
+  }
 }

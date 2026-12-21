@@ -24,6 +24,7 @@ import com.microsoft.playwright.ConsoleMessage;
 import com.microsoft.playwright.JSHandle;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Worker;
+import com.microsoft.playwright.WebSocket;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -48,6 +49,7 @@ public class WorkerImpl extends ChannelOwner implements Worker {
     super(parent, type, guid, initializer);
     Map<String, String> mapping = new HashMap<>();
     mapping.put(Events.Worker.CONSOLE, "console");
+    mapping.put(Events.Worker.WEB_SOCKET, "webSocket");
     setEventToSubscriptionMapping(mapping);
     on(Events.Worker.CLOSE, new Consumer<Worker>() {
       @Override
@@ -65,6 +67,11 @@ public class WorkerImpl extends ChannelOwner implements Worker {
       case "console": {
         WorkerConsoleEvent e = connection.protocolGson().fromJson(params, WorkerConsoleEvent.class);
         emit(Events.Worker.CONSOLE, new ConsoleMessageImpl(e, null, this));
+        break;
+      }
+      case "webSocket": {
+        WorkerWebSocketEvent e = connection.protocolGson().fromJson(params, WorkerWebSocketEvent.class);
+        emit(Events.Worker.WEB_SOCKET, e.webSocket);
         break;
       }
       case "close": {
@@ -149,6 +156,16 @@ public class WorkerImpl extends ChannelOwner implements Worker {
   }
 
   @Override
+  public void onWebSocket(Consumer<WebSocket> handler) {
+    on(Events.Worker.WEB_SOCKET, handler);
+  }
+
+  @Override
+  public void offWebSocket(Consumer<WebSocket> handler) {
+    off(Events.Worker.WEB_SOCKET, handler);
+  }
+
+  @Override
   public Worker waitForClose(WaitForCloseOptions options, Runnable code) {
     if (options == null) {
       options = new WaitForCloseOptions();
@@ -162,5 +179,13 @@ public class WorkerImpl extends ChannelOwner implements Worker {
       options = new WaitForConsoleMessageOptions();
     }
     return waitForEvent(Events.Worker.CONSOLE, options.predicate, options.timeout, code);
+  }
+
+  @Override
+  public WebSocket waitForWebSocket(WaitForWebSocketOptions options, Runnable code) {
+    if (options == null) {
+      options = new WaitForWebSocketOptions();
+    }
+    return waitForEvent(Events.Worker.WEB_SOCKET, options.predicate, options.timeout, code);
   }
 }

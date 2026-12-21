@@ -22,6 +22,7 @@ import com.microsoft.playwright.Page;
 import com.microsoft.playwright.fixtures.BrowserName;
 import com.microsoft.playwright.fixtures.ContextFactory;
 import com.microsoft.playwright.fixtures.EnabledOnBrowser;
+import com.microsoft.playwright.fixtures.Env;
 import com.microsoft.playwright.fixtures.PlaywrightTest;
 import com.microsoft.playwright.fixtures.TestInfo;
 import com.microsoft.playwright.fixtures.TestServer;
@@ -30,20 +31,30 @@ import org.junit.jupiter.api.DisplayName;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.charset.StandardCharsets;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 /** Port of tests/library/pdf.spec.ts. */
 public class TestPdf {
   @PlaywrightTest
   @DisplayName("PD-001 should be able to save file")
-  @EnabledOnBrowser(value = BrowserName.CHROMIUM, reason = "Printing to pdf is currently only supported in chromium.")
   void shouldBeAbleToSaveFile(ContextFactory contextFactory, BrowserName browserName, TestInfo testInfo) throws IOException {
+    assumeFalse(browserName != BrowserName.CHROMIUM && !Env.isBidi(), "Printing to pdf is currently only supported in chromium and BiDi.");
     BrowserContext context = contextFactory.newContext();
     Page page = context.newPage();
     Path outputFile = testInfo.outputPath("output.pdf");
-    page.pdf(new Page.PdfOptions().setPath(outputFile));
-    assertTrue(Files.readAllBytes(outputFile).length > 0);
+    page.pdf(new Page.PdfOptions().setPath(outputFile).setFormat("A4"));
+    byte[] pdf = Files.readAllBytes(outputFile);
+    assertTrue(pdf.length > 0);
+    Matcher mediaBox = Pattern.compile("/MediaBox\\s*\\[\\s*0\\s+0\\s+([\\d.]+)\\s+([\\d.]+)\\s*\\]").matcher(new String(pdf, StandardCharsets.ISO_8859_1));
+    assertTrue(mediaBox.find());
+    assertEquals(595, Double.parseDouble(mediaBox.group(1)), 5);
+    assertEquals(842, Double.parseDouble(mediaBox.group(2)), 5);
   }
 
   @PlaywrightTest

@@ -23,12 +23,19 @@ import com.microsoft.playwright.Page;
 import com.microsoft.playwright.PlaywrightException;
 import com.microsoft.playwright.WebSocket;
 import com.microsoft.playwright.WebSocketFrame;
+import com.microsoft.playwright.Worker;
+import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.fixtures.BrowserName;
 import com.microsoft.playwright.fixtures.Env;
 import com.microsoft.playwright.fixtures.PlaywrightTest;
+import com.microsoft.playwright.fixtures.Fixture;
 import com.microsoft.playwright.fixtures.ServerWebSocket;
 import com.microsoft.playwright.fixtures.TestServer;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.params.Parameter;
+import org.junit.jupiter.params.ParameterizedClass;
+import org.junit.jupiter.params.provider.ValueSource;
 
 
 import java.util.Arrays;
@@ -47,6 +54,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -344,5 +352,137 @@ public class TestWebSocket {
     }
     assertEquals(2, page.frames().size());
     assertEquals(2, page.evaluate("() => 1 + 1"));
+  }
+
+  // Java: the service-worker variant needs BrowserContext.serviceWorkers(), which is not in the Java API.
+  @Nested
+  class DedicatedWorkerWebSockets {
+    @Fixture
+    Worker socketWorker(Page page, TestServer server) {
+      page.navigate(server.EMPTY_PAGE);
+      server.setRoute("/socket-worker.js", (req, res) -> {
+        res.writeHead(200, "Content-Type", "text/javascript");
+        res.end("");
+      });
+      return page.waitForWorker(() -> page.evaluate("() => { window['socketWorker'] = new Worker('/socket-worker.js'); }"));
+    }
+
+    @PlaywrightTest
+    @DisplayName("WS-042 should inspect text and binary frames and closure")
+    void shouldInspectTextAndBinaryFramesAndClosure(Worker socketWorker, Page page, TestServer server) {
+      server.onceWebSocketConnection(ws -> ws.onMessage(message -> {
+        if (message.isBinary) {
+          ws.send(message.data);
+        } else {
+          ws.send(message.text());
+        }
+      }));
+      List<WebSocket> pageSockets = new java.util.ArrayList<>();
+      page.onWebSocket(pageSockets::add);
+      List<WebSocketFrame> sent = new java.util.ArrayList<>();
+      List<WebSocketFrame> received = new java.util.ArrayList<>();
+      CompletableFuture<WebSocket> closed = new CompletableFuture<>();
+      socketWorker.onWebSocket(new Consumer<WebSocket>() {
+        @Override
+        public void accept(WebSocket ws) {
+          socketWorker.offWebSocket(this);
+          ws.onFrameSent(sent::add);
+          ws.onFrameReceived(received::add);
+          ws.onClose(closed::complete);
+        }
+      });
+      socketWorker.evaluate("url => {\n" +
+        "  const ws = new WebSocket(url);\n" +
+        "  ws.onopen = () => { ws.send('text'); ws.send(new Uint8Array([0, 1, 255])); };\n" +
+        "  let messages = 0;\n" +
+        "  ws.onmessage = () => { if (++messages === 2) ws.close(); };\n" +
+        "}", "ws://" + server.HOST + "/ws");
+      page.waitForCondition(closed::isDone);
+      WebSocket ws = closed.join();
+      assertEquals("ws://" + server.HOST + "/ws", ws.url());
+      assertTrue(ws.isClosed());
+      assertEquals(2, sent.size());
+      assertEquals("text", sent.get(0).text());
+      assertArrayEquals(new byte[]{0, 1, (byte) 255}, sent.get(1).binary());
+      assertEquals(sent.size(), received.size());
+      assertEquals(sent.get(0).text(), received.get(0).text());
+      assertArrayEquals(sent.get(1).binary(), received.get(1).binary());
+      assertEquals(Arrays.asList(ws), pageSockets);
+    }
+
+    @PlaywrightTest
+    @DisplayName("WS-043 should inspect connection errors")
+    void shouldInspectConnectionErrors(Worker socketWorker, Page page, TestServer server, BrowserName browserName) {
+      CompletableFuture<String> error = new CompletableFuture<>();
+      socketWorker.onWebSocket(new Consumer<WebSocket>() {
+        @Override
+        public void accept(WebSocket ws) {
+          socketWorker.offWebSocket(this);
+          ws.onSocketError(error::complete);
+        }
+      });
+      socketWorker.evaluate("url => { new WebSocket(url); }", "ws://" + server.HOST + "/bogus-ws");
+      page.waitForCondition(error::isDone);
+      assertTrue(error.join().contains(browserName == BrowserName.FIREFOX ? "CLOSE_ABNORMAL" : ": 400"));
+    }
+
+    @PlaywrightTest
+    @DisplayName("WS-044 should wait for frames and reject waits when the owner closes")
+    void shouldWaitForFramesAndRejectWaitsWhenTheOwnerCloses(Worker socketWorker, BrowserContext context, Page page, TestServer server) {
+      server.sendOnWebSocketConnection("incoming");
+      CompletableFuture<WebSocket> socketPromise = new CompletableFuture<>();
+      socketWorker.onWebSocket(new Consumer<WebSocket>() {
+        @Override
+        public void accept(WebSocket ws) {
+          socketWorker.offWebSocket(this);
+          assertEquals("incoming", ws.waitForFrameReceived(() -> {}).text());
+          socketPromise.complete(ws);
+        }
+      });
+      socketWorker.evaluate("url => { new WebSocket(url); }", "ws://" + server.HOST + "/ws");
+      page.waitForCondition(socketPromise::isDone);
+      WebSocket ws = socketPromise.join();
+      context.setDefaultTimeout(100);
+      PlaywrightException timeout = assertThrows(PlaywrightException.class, () -> ws.waitForFrameSent(() -> {}));
+      assertTrue(timeout.getMessage().contains("Timeout 100ms exceeded"));
+      PlaywrightException error = assertThrows(PlaywrightException.class,
+        () -> ws.waitForFrameSent(new WebSocket.WaitForFrameSentOptions().setTimeout(0),
+          () -> page.evaluate("() => window['socketWorker'].terminate()")));
+      assertTrue(error.getMessage().matches("(?s).*(Socket closed|Target page, context or browser has been closed).*"));
+    }
+  }
+
+  @Nested
+  @ParameterizedClass
+  @ValueSource(strings = {"terminate", "navigation"})
+  class Action {
+    @Parameter
+    String action;
+
+    @PlaywrightTest
+    @DisplayName("WS-045 should close dedicated worker WebSocket on ${action}")
+    void shouldCloseDedicatedWorkerWebSocketOnAction(Page page, TestServer server) throws Exception {
+      page.navigate(server.EMPTY_PAGE);
+      Worker worker = page.waitForWorker(() -> page.evaluate(
+        "() => { window['socketWorker'] = new Worker(URL.createObjectURL(new Blob([''], { type: 'text/javascript' }))); }"));
+      CompletableFuture<WebSocket> pageSocketPromise = new CompletableFuture<>();
+      page.onWebSocket(pageSocketPromise::complete);
+      CompletableFuture<ServerWebSocket> serverSocket = server.waitForWebSocket();
+      WebSocket webSocket = worker.waitForWebSocket(() -> worker.evaluate(
+        "url => { globalThis['socket'] = new WebSocket(url); }", "ws://" + server.HOST + "/ws"));
+      serverSocket.get();
+      page.waitForCondition(pageSocketPromise::isDone);
+      assertEquals(webSocket, pageSocketPromise.join());
+      assertFalse(webSocket.isClosed());
+      CompletableFuture<WebSocket> closePromise = new CompletableFuture<>();
+      webSocket.onClose(closePromise::complete);
+      if ("terminate".equals(action)) {
+        page.evaluate("() => window['socketWorker'].terminate()");
+      } else {
+        page.navigate(server.PREFIX + "/title.html");
+      }
+      page.waitForCondition(closePromise::isDone);
+      assertTrue(webSocket.isClosed());
+    }
   }
 }

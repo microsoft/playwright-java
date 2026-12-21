@@ -5,4 +5,4 @@
 #   git log <commit>..main --oneline -- tests/page tests/library tests/registry.md
 #   git diff <commit>..main -- tests/page tests/library tests/registry.md
 # and move this line forward together with the registry copy and the ports.
-38e4388dba59ddd255f3394efd8b09b599795f6a 2026-12-10 fix(fetch): parse cookie expiry dates in UTC (#44686)
+204ed93b685bcf36710f90ee1a8c0c0be6765f78 2026-12-21 fix(mcp): treat an invalid /pattern/flags find regex as a plain regex (#44934)

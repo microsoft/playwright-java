@@ -146,7 +146,7 @@ public class TestGlobalFetchCookie {
     CompletableFuture<TestServer.Request> serverRequestPromise = server.waitForRequest("/input/button.html");
     request.get(server.PREFIX + "/input/button.html");
     TestServer.Request serverRequest = serverRequestPromise.get();
-    assertEquals("a=b; c=d", serverRequest.headers.get("cookie"));
+    assertEquals("c=d; a=b", serverRequest.headers.get("cookie"));
     String state = request.storageState();
     assertEquals(json(Arrays.asList(
       mapOf("name", "a", "value", "b", "domain", "localhost", "path", "/", "expires", -1, "httpOnly", false, "secure", false, "sameSite", "Lax"),
@@ -335,6 +335,20 @@ public class TestGlobalFetchCookie {
     request.get(server.PREFIX + "/input/button.html");
     TestServer.Request serverRequest = serverRequestPromise.get();
     assertEquals("b=v; c=v", serverRequest.headers.get("cookie"));
+  }
+
+  @PlaywrightTest
+  @DisplayName("FE-191 should send cookies with longer paths first")
+  void shouldSendCookiesWithLongerPathsFirst(TestServer server) throws Exception {
+    server.setRoute("/setcookie.html", (req, res) -> {
+      res.setHeader("Set-Cookie", Arrays.asList("sid=site; path=/", "sid=input; path=/input", "theme=dark; path=/", "sid=subfolder; path=/input/subfolder"));
+      res.end();
+    });
+    request.get(server.PREFIX + "/setcookie.html");
+    CompletableFuture<TestServer.Request> requestPromise = server.waitForRequest("/input/subfolder/page.html");
+    request.get(server.PREFIX + "/input/subfolder/page.html");
+    TestServer.Request serverRequest = requestPromise.get();
+    assertEquals("sid=subfolder; sid=input; sid=site; theme=dark", serverRequest.headers.get("cookie"));
   }
 
   @PlaywrightTest
@@ -787,7 +801,7 @@ public class TestGlobalFetchCookie {
     CompletableFuture<TestServer.Request> serverRequestPromise = server.waitForRequest("/first/second/third/not_found.html");
     request.get("http://www.a.b.one.com:" + server.PORT + "/first/second/third/not_found.html");
     TestServer.Request serverRequest = serverRequestPromise.get();
-    assertEquals("c=d; e=f", serverRequest.headers.get("cookie"));
+    assertEquals("e=f; c=d", serverRequest.headers.get("cookie"));
   }
 
   @PlaywrightTest

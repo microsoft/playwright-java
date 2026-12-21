@@ -38,6 +38,7 @@ public class BrowserTypeLaunchPersistentContextParams {
   public String artifactsDir;
   public Boolean chromiumSandbox;
   public JsonElement firefoxUserPrefs;
+  public JsonElement webkitSettings;
   public Integer cdpPort;
   public Boolean noDefaultViewport;
   public BrowserTypeLaunchPersistentContextParamsViewport viewport;

@@ -1155,6 +1155,9 @@ public class TestPageAriaSnapshotAi {
         "      - listitem [ref=e7]: item2\n" +
         "      - listitem [ref=e8]\n" +
         "  ");
+    assertThat(page.getByRef("e7")).hasText("item2");
+    page.getByRef("e3").click();
+    assertThat(page.getByRef("e3")).hasText("item1");
   }
 
   @PlaywrightTest

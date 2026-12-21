@@ -302,7 +302,10 @@ public class TestHar {
       res.setHeader("Set-Cookie", Arrays.asList(
         "name1=value1; HttpOnly",
         "name2=\"value2\"",
-        "name3=value4; Path=/; Domain=example.com; Max-Age=1500"));
+        "name3=value4; Path=/; Domain=example.com; Max-Age=1500; Expires=Wed, 01 Jan 2020 00:00:00 GMT",
+        "name4=value4; Expires=Wed, 01 Jan 2020 00:00:00 GMT; Max-Age=1500",
+        "name5=value5; Max-Age=",
+        "name6=value6; Max-Age=invalid; Expires=Wed, 01 Jan 2020 00:00:00 GMT"));
       res.end();
     });
     harSession.page.navigate(server.EMPTY_PAGE);
@@ -311,6 +314,9 @@ public class TestHar {
     assertEquals(json("{\"name\":\"name1\",\"value\":\"value1\",\"httpOnly\":true}"), cookies.get(0));
     assertEquals(json("{\"name\":\"name2\",\"value\":\"\\\"value2\\\"\"}"), cookies.get(1));
     assertTrue(dateValue(cookies.get(2).getAsJsonObject().get("expires").getAsString()) > System.currentTimeMillis());
+    assertTrue(dateValue(cookies.get(3).getAsJsonObject().get("expires").getAsString()) > System.currentTimeMillis());
+    assertEquals(json("{\"name\":\"name5\",\"value\":\"value5\"}"), cookies.get(4));
+    assertEquals(json("{\"name\":\"name6\",\"value\":\"value6\",\"expires\":\"2020-01-01T00:00:00.000Z\"}"), cookies.get(5));
   }
 
   @PlaywrightTest
@@ -370,8 +376,7 @@ public class TestHar {
 
   @PlaywrightTest
   @DisplayName("HA-018 should include set-cookies with comma")
-  @DisabledOnBrowser(value = BrowserName.WEBKIT, reason = "fixme: We get \"name1=val, ue1, name2=val, ue2\" as a header value")
-  void shouldIncludeSetCookiesWithComma(PageWithHar pageWithHar, TestServer server, BrowserName browserName) {
+  void shouldIncludeSetCookiesWithComma(PageWithHar pageWithHar, TestServer server) {
     PageWithHar.Result harSession = pageWithHar.create();
     server.setRoute("/empty.html", (req, res) -> {
       res.setHeader("Set-Cookie", Arrays.asList("name1=val, ue1", "name2=val, ue2"));
@@ -605,7 +610,31 @@ public class TestHar {
     PageWithHar.Result harSession = pageWithHar.create();
     harSession.page.navigate(server.PREFIX + "/har.html");
     JsonObject log = harSession.getLog();
-    assertTrue(entry(log, 0).get("time").getAsDouble() > 0);
+    double time = entry(log, 0).get("time").getAsDouble();
+    JsonObject timings = entry(log, 0).getAsJsonObject("timings");
+    assertTrue(time > 0);
+    org.junit.jupiter.api.Assertions.assertAll(
+      () -> assertEquals(-1, timings.get("ssl").getAsDouble()),
+      () -> assertEquals(Arrays.stream(new String[]{"blocked", "dns", "connect", "send", "wait", "receive"})
+        .mapToDouble(name -> Math.max(timings.has(name) ? timings.get(name).getAsDouble() : 0, 0)).sum(), time, 0.000005));
+  }
+
+  @PlaywrightTest
+  @DisplayName("HA-117 should calculate HTTPS time")
+  void shouldCalculateHTTPSTime(PageWithHar pageWithHar, HttpsTestServer httpsServer) {
+    PageWithHar.Result harSession = pageWithHar.create();
+    Response response = harSession.page.navigate(httpsServer.EMPTY_PAGE);
+    JsonObject log = harSession.getLog();
+    double time = entry(log, 0).get("time").getAsDouble();
+    JsonObject timings = entry(log, 0).getAsJsonObject("timings");
+    if (response.request().timing().secureConnectionStart == -1) {
+      assertEquals(-1, timings.get("ssl").getAsDouble());
+    } else {
+      assertTrue(timings.get("ssl").getAsDouble() > 0);
+      assertTrue(timings.get("connect").getAsDouble() >= timings.get("ssl").getAsDouble());
+    }
+    assertEquals(Arrays.stream(new String[]{"blocked", "dns", "connect", "send", "wait", "receive"})
+      .mapToDouble(name -> Math.max(timings.has(name) ? timings.get(name).getAsDouble() : 0, 0)).sum(), time, 0.000005);
   }
 
   @PlaywrightTest
@@ -1310,6 +1339,13 @@ public class TestHar {
       for (String name : Arrays.asList("connect", "dns", "receive", "send", "ssl", "wait")) {
         assertTrue(timings.get(name).getAsJsonPrimitive().isNumber());
       }
+      com.microsoft.playwright.options.Timing timing = response.timing();
+      org.junit.jupiter.api.Assertions.assertAll(
+        () -> assertEquals(Arrays.stream(new String[]{"blocked", "dns", "connect", "send", "wait", "receive"})
+          .mapToDouble(name -> Math.max(timings.has(name) ? timings.get(name).getAsDouble() : 0, 0)).sum(), entry.get("time").getAsDouble(), 0.000005),
+        () -> assertEquals(timing.connectEnd - timing.connectStart, timings.get("connect").getAsDouble(), 0.000005),
+        () -> assertEquals(timing.responseStart - timing.requestStart, timings.get("send").getAsDouble() + timings.get("wait").getAsDouble(), 0.000005),
+        () -> assertEquals(timing.responseEnd, entry.get("time").getAsDouble(), 0.000005));
 
       assertNotNull(entry.get("serverIPAddress"));
       assertEquals(server.PORT, entry.get("_serverPort").getAsInt());

@@ -56,6 +56,16 @@ public interface Worker {
    */
   void offConsole(Consumer<ConsoleMessage> handler);
 
+  /**
+   * Emitted when the worker creates a WebSocket connection. The {@code WebSocket} object can be used to inspect sent and
+   * received frames, errors, and closure.
+   */
+  void onWebSocket(Consumer<WebSocket> handler);
+  /**
+   * Removes handler that was previously added with {@link #onWebSocket onWebSocket(handler)}.
+   */
+  void offWebSocket(Consumer<WebSocket> handler);
+
   class WaitForCloseOptions {
     /**
      * Maximum time to wait for in milliseconds. Defaults to {@code 30000} (30 seconds). Pass {@code 0} to disable timeout. The
@@ -99,6 +109,35 @@ public interface Worker {
      * BrowserContext.setDefaultTimeout()}.
      */
     public WaitForConsoleMessageOptions setTimeout(double timeout) {
+      this.timeout = timeout;
+      return this;
+    }
+  }
+  class WaitForWebSocketOptions {
+    /**
+     * Receives the {@code WebSocket} object and resolves to true when the waiting should resolve.
+     */
+    public @Nullable Predicate<WebSocket> predicate;
+    /**
+     * Maximum time to wait for in milliseconds. Defaults to {@code 30000} (30 seconds). Pass {@code 0} to disable timeout. The
+     * default value can be changed by using the {@link com.microsoft.playwright.BrowserContext#setDefaultTimeout
+     * BrowserContext.setDefaultTimeout()}.
+     */
+    public @Nullable Double timeout;
+
+    /**
+     * Receives the {@code WebSocket} object and resolves to true when the waiting should resolve.
+     */
+    public WaitForWebSocketOptions setPredicate(Predicate<WebSocket> predicate) {
+      this.predicate = predicate;
+      return this;
+    }
+    /**
+     * Maximum time to wait for in milliseconds. Defaults to {@code 30000} (30 seconds). Pass {@code 0} to disable timeout. The
+     * default value can be changed by using the {@link com.microsoft.playwright.BrowserContext#setDefaultTimeout
+     * BrowserContext.setDefaultTimeout()}.
+     */
+    public WaitForWebSocketOptions setTimeout(double timeout) {
       this.timeout = timeout;
       return this;
     }
@@ -215,5 +254,23 @@ public interface Worker {
    * @since v1.57
    */
   ConsoleMessage waitForConsoleMessage(@Nullable WaitForConsoleMessageOptions options, Runnable callback);
+  /**
+   * Performs action and waits for a new {@code WebSocket}. If a predicate is provided, waits for it to return a truthy
+   * value. Throws an error if the worker closes before the event is fired.
+   *
+   * @param callback Callback that performs the action triggering the event.
+   * @since v1.67
+   */
+  default WebSocket waitForWebSocket(Runnable callback) {
+    return waitForWebSocket(null, callback);
+  }
+  /**
+   * Performs action and waits for a new {@code WebSocket}. If a predicate is provided, waits for it to return a truthy
+   * value. Throws an error if the worker closes before the event is fired.
+   *
+   * @param callback Callback that performs the action triggering the event.
+   * @since v1.67
+   */
+  WebSocket waitForWebSocket(@Nullable WaitForWebSocketOptions options, Runnable callback);
 }
 

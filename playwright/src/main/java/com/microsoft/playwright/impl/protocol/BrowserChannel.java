@@ -49,14 +49,6 @@ public class BrowserChannel {
     killForTests(new BrowserKillForTestsParams(), timeout);
   }
 
-  public BrowserDefaultUserAgentForTestResult defaultUserAgentForTest(BrowserDefaultUserAgentForTestParams params, Double timeout) {
-    return owner.sendMessage("defaultUserAgentForTest", params, BrowserDefaultUserAgentForTestResult.class, timeout);
-  }
-
-  public BrowserDefaultUserAgentForTestResult defaultUserAgentForTest(Double timeout) {
-    return defaultUserAgentForTest(new BrowserDefaultUserAgentForTestParams(), timeout);
-  }
-
   public BrowserNewContextResult newContext(BrowserNewContextParams params, Double timeout) {
     return owner.sendMessage("newContext", params, BrowserNewContextResult.class, timeout);
   }

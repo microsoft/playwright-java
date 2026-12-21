@@ -376,11 +376,11 @@ public class TestConnectOverCdp {
   @DisplayName("CD-013 should send extra headers with connect request")
   void shouldSendExtraHeadersWithConnectRequest(BrowserType browserType, TestServer server) throws Exception {
     {
+      server.onceWebSocketConnection(ws -> ws.onMessage(message -> ws.close()));
       CompletableFuture<TestServer.Request> requestPromise = server.waitForWebSocketConnectionRequest();
       // Java: there is no wsEndpoint option, the web socket URL is the endpointURL.
       connectIgnoringErrors(browserType, "ws://localhost:" + server.PORT + "/ws", new BrowserType.ConnectOverCDPOptions()
-        .setHeaders(headers("User-Agent", "Playwright", "foo", "bar"))
-        .setTimeout(100));
+        .setHeaders(headers("User-Agent", "Playwright", "foo", "bar")));
       TestServer.Request request = requestPromise.get();
       assertEquals("Playwright", request.headers.get("user-agent"));
       assertEquals("bar", request.headers.get("foo"));
@@ -388,8 +388,7 @@ public class TestConnectOverCdp {
     {
       CompletableFuture<TestServer.Request> requestPromise = server.waitForRequest("/json/version/");
       connectIgnoringErrors(browserType, "http://localhost:" + server.PORT, new BrowserType.ConnectOverCDPOptions()
-        .setHeaders(headers("User-Agent", "Playwright", "foo", "bar"))
-        .setTimeout(100));
+        .setHeaders(headers("User-Agent", "Playwright", "foo", "bar")));
       TestServer.Request request = requestPromise.get();
       assertEquals("Playwright", request.headers.get("user-agent"));
       assertEquals("bar", request.headers.get("foo"));

@@ -81,8 +81,8 @@ public class TestPageAriaSnapshot {
   }
 
   @PlaywrightTest
-  @DisplayName("AR-004 should quote names that look like regexes")
-  void shouldQuoteNamesThatLookLikeRegexes(Page page) {
+  @DisplayName("AR-004 should quote names and properties that look like regexes")
+  void shouldQuoteNamesAndPropertiesThatLookLikeRegexes(Page page) {
     page.setContent("\n" +
         "    <nav>\n" +
         "      <a href=\"/\">/</a>\n" +
@@ -95,10 +95,15 @@ public class TestPageAriaSnapshot {
         "      - link \"/\":\n" +
         "        - /url: /\n" +
         "      - link \"/docs/\":\n" +
-        "        - /url: /docs/\n" +
+        "        - /url: \"/docs/\"\n" +
         "      - link \"/a(b/\":\n" +
-        "        - /url: /a(b/\n" +
+        "        - /url: \"/a(b/\"\n" +
         "  ");
+    Locator link = page.getByRole(com.microsoft.playwright.options.AriaRole.LINK,
+      new Page.GetByRoleOptions().setName("/docs/").setExact(true));
+    String snapshot = link.ariaSnapshot();
+    link.evaluate("a => a.setAttribute('href', '/old/docs/')");
+    assertThat(link).not().matchesAriaSnapshot(snapshot, new com.microsoft.playwright.assertions.LocatorAssertions.MatchesAriaSnapshotOptions().setTimeout(500));
   }
 
   @PlaywrightTest
@@ -844,6 +849,10 @@ public class TestPageAriaSnapshot {
   void matchValuesBothAgainstRegexAndString(Page page) {
     page.setContent("<a href=\"/auth?r=/\">Log in</a>");
     checkAndMatchSnapshot(page.locator("body"), "\n" +
+        "    - link \"Log in\":\n" +
+        "      - /url: \"/auth?r=/\"\n" +
+        "  ");
+    assertThat(page.locator("body")).matchesAriaSnapshot("\n" +
         "    - link \"Log in\":\n" +
         "      - /url: /auth?r=/\n" +
         "  ");

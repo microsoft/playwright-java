@@ -18,6 +18,7 @@
 package com.microsoft.playwright.tests.library;
 
 import com.microsoft.playwright.BrowserContext;
+import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserType;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
@@ -294,6 +295,14 @@ public class TestDefaultbrowsercontext2 {
     assertEquals("foo", page.evaluate("window.value"));
     // HAR contains a POST for the css file that should not be used.
     assertThat(page.locator("body")).hasCSS("background-color", "rgb(255, 0, 0)");
+  }
+
+  @PlaywrightTest
+  @DisplayName("DC-038 user agent is up to date")
+  void userAgentIsUpToDate(LaunchPersistent launchPersistent, Browser browser) {
+    LaunchPersistent.Result result = launchPersistent.launch();
+    assertEquals(browser.userAgent(), result.page.evaluate("() => navigator.userAgent"));
+    result.context.close();
   }
 
   @PlaywrightTest

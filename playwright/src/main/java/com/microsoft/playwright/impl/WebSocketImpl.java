@@ -32,6 +32,7 @@ import java.util.function.Predicate;
 
 public class WebSocketImpl extends ChannelOwner implements WebSocket {
   private final PageImpl page;
+  private final WorkerImpl worker;
   private boolean isClosed;
 
   final WebSocketChannel channel = new WebSocketChannel(this);
@@ -43,7 +44,8 @@ public class WebSocketImpl extends ChannelOwner implements WebSocket {
     super(parent, type, guid, initializer);
     webSocketInitializer = connection.protocolGson().fromJson(initializer, WebSocketInitializer.class);
     this.isClosed = false;
-    this.page = (PageImpl) parent;
+    this.worker = parent instanceof WorkerImpl ? (WorkerImpl) parent : null;
+    this.page = worker != null ? worker.page : (PageImpl) parent;
   }
 
   // java: upstream subscribes in the constructor with this._channel.on(...); the Java channel dispatches events here.
@@ -94,7 +96,9 @@ public class WebSocketImpl extends ChannelOwner implements WebSocket {
   // java: the predicate and timeout are passed separately and the code to run is a Runnable; no wrapApiCall
   // for @apiCall(), so that the calls of the callback are reported on their own (see WorkerImpl).
   private <T> T waitForEvent(String event, Predicate<T> predicate, Double timeout, Runnable code) {
-    double timeoutMs = page.timeoutSettings.timeout(timeout);
+    TimeoutSettings timeoutSettings = page != null ? page.timeoutSettings
+      : worker != null && worker.context != null ? worker.context.timeoutSettings : new TimeoutSettings();
+    double timeoutMs = timeoutSettings.timeout(timeout);
     Waiter waiter = Waiter.createForEvent(this, event);
     waiter.rejectOnTimeout(timeoutMs, "Timeout " + Waiter.formatTimeout(timeoutMs) + "ms exceeded while waiting for event \"" + event + "\"");
     if (!Events.WebSocket.ERROR.equals(event)) {
@@ -103,7 +107,12 @@ public class WebSocketImpl extends ChannelOwner implements WebSocket {
     if (!Events.WebSocket.CLOSE.equals(event)) {
       waiter.rejectOnEvent(this, Events.WebSocket.CLOSE, () -> new PlaywrightException("Socket closed"));
     }
-    waiter.rejectOnEvent(page, Events.Page.CLOSE, () -> page.closeErrorWithReason());
+    if (page != null) {
+      waiter.rejectOnEvent(page, Events.Page.CLOSE, () -> page.closeErrorWithReason());
+    }
+    if (worker != null) {
+      waiter.rejectOnEvent(worker, Events.Worker.CLOSE, () -> worker.closeErrorWithReason());
+    }
     T result = waiter.waitForEvent(this, event, predicate, code);
     waiter.dispose();
     return result;

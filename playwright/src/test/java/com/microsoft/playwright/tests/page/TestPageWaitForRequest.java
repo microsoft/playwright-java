@@ -92,11 +92,13 @@ public class TestPageWaitForRequest {
   void shouldWorkWithNoTimeout(Page page, TestServer server) {
     page.navigate(server.EMPTY_PAGE);
     Request request = page.waitForRequest(server.PREFIX + "/digits/2.png", new Page.WaitForRequestOptions().setTimeout(0), () -> {
-      page.evaluate("() => window.builtins.setTimeout(() => {\n" +
-        "  void fetch('/digits/1.png');\n" +
-        "  void fetch('/digits/2.png');\n" +
-        "  void fetch('/digits/3.png');\n" +
-        "}, 50)");
+      page.waitForRequest(server.PREFIX + "/digits/2.png", new Page.WaitForRequestOptions().setTimeout(2147483648.0), () ->
+        page.waitForRequest(server.PREFIX + "/digits/2.png", new Page.WaitForRequestOptions().setTimeout(Double.POSITIVE_INFINITY), () ->
+          page.evaluate("() => window.builtins.setTimeout(() => {\n" +
+            "  void fetch('/digits/1.png');\n" +
+            "  void fetch('/digits/2.png');\n" +
+            "  void fetch('/digits/3.png');\n" +
+            "}, 50)")));
     });
     assertEquals(server.PREFIX + "/digits/2.png", request.url());
   }

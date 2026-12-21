@@ -901,7 +901,15 @@ public class PageImpl extends ChannelOwner implements Page {
       throw new PlaywrightException("Route from har is not supported in thin clients");
     }
     if (Boolean.TRUE.equals(options.update)) {
-      browserContext.tracing.recordIntoHAR(har, this, options.url, convertType(options.updateContent, HarContentPolicy.class), options.updateMode, null);
+      Consumer<Route> handler = HarRouter.createHarUpdateHandler(browserContext.tracing, har, this, options.url,
+        convertType(options.updateContent, HarContentPolicy.class), options.updateMode);
+      Object url = options.url != null ? options.url : "**/*";
+      // java: route() has an overload per URLMatch type.
+      if (url instanceof Pattern) {
+        route((Pattern) url, handler);
+      } else {
+        route((String) url, handler);
+      }
       return;
     }
     HarRouter harRouter = HarRouter.create(localUtils, har, options.notFound != null ? options.notFound : HarNotFound.ABORT, options.url);

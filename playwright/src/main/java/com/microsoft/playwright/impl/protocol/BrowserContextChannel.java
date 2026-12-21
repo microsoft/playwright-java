@@ -73,6 +73,10 @@ public class BrowserContextChannel {
     owner.sendMessage("setTestIdAttributeName", params, timeout);
   }
 
+  public void setUserAgent(BrowserContextSetUserAgentParams params, Double timeout) {
+    owner.sendMessage("setUserAgent", params, timeout);
+  }
+
   public void setExtraHTTPHeaders(BrowserContextSetExtraHTTPHeadersParams params, Double timeout) {
     owner.sendMessage("setExtraHTTPHeaders", params, timeout);
   }

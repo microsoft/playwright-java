@@ -61,6 +61,10 @@ public class TracingChannel {
     return owner.sendMessage("harStart", params, TracingHarStartResult.class, timeout);
   }
 
+  public void harRecordRequest(TracingHarRecordRequestParams params, Double timeout) {
+    owner.sendMessage("harRecordRequest", params, timeout);
+  }
+
   public TracingHarExportResult harExport(TracingHarExportParams params, Double timeout) {
     return owner.sendMessage("harExport", params, TracingHarExportResult.class, timeout);
   }

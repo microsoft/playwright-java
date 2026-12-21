@@ -21,14 +21,23 @@ import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.ConsoleMessage;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.fixtures.BrowserName;
+import com.microsoft.playwright.fixtures.Env;
 import com.microsoft.playwright.fixtures.Fixme;
 import com.microsoft.playwright.fixtures.PlaywrightTest;
 import com.microsoft.playwright.fixtures.TestServer;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.params.Parameter;
+import org.junit.jupiter.params.ParameterizedClass;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Arrays;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.Stream;
 
 import static com.microsoft.playwright.fixtures.Utils.browserMajorVersion;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -39,13 +48,15 @@ import static org.junit.jupiter.api.Assumptions.assumeFalse;
 public class TestBrowsercontextLocale {
   @PlaywrightTest
   @DisplayName("LC-001 should affect accept-language header @smoke")
-  void shouldAffectAcceptLanguageHeader(Browser browser, TestServer server) throws Exception {
+  void shouldAffectAcceptLanguageHeader(Browser browser, TestServer server, BrowserName browserName) throws Exception {
     BrowserContext context = browser.newContext(new Browser.NewContextOptions().setLocale("fr-CH"));
     Page page = context.newPage();
     CompletableFuture<TestServer.Request> requestFuture = server.waitForRequest("/empty.html");
     page.navigate(server.EMPTY_PAGE);
     TestServer.Request request = requestFuture.get();
-    assertEquals("fr-CH", request.headers.get("accept-language").substring(0, 5));
+    // WebKit on macOS reduces the language in the same way as Safari.
+    String expected = browserName == BrowserName.WEBKIT && Env.isMac ? "fr-FR" : "fr-CH";
+    assertEquals(expected, request.headers.get("accept-language").substring(0, 5));
     context.close();
   }
 
@@ -224,7 +235,12 @@ public class TestBrowsercontextLocale {
       assertEquals("locale:ru-RU", msg.text());
       assertEquals("languages:ru-RU", languages.text());
     }
-    assertTrue(request.headers.get("accept-language").contains("ru-RU"));
+    // WebKit on macOS reduces the language in the same way as Safari.
+    if (browserName == BrowserName.WEBKIT && Env.isMac) {
+      assertEquals("ru", request.headers.get("accept-language"));
+    } else {
+      assertTrue(request.headers.get("accept-language").contains("ru-RU"));
+    }
     context.close();
   }
 
@@ -307,5 +323,111 @@ public class TestBrowsercontextLocale {
     TestServer.Request req = reqPromise.get();
     assertTrue(req.headers.get("accept-language").contains("en-GB"));
     context.close();
+  }
+
+  private static Stream<Arguments> stockLocales() {
+    return Arrays.stream(new String[][][]{
+      {{"en-US", "USD"},
+        {"en-US,en;q=0.9", "en-US", "en-US", "$1,234,567.89"},
+        {"en-US,en;q=0.9", "en-US", "en-US", "$1,234,567.89"},
+        {"en-US,en;q=0.9", "en-US", "en-US", "$1,234,567.89"}},
+      {{"en-GB", "GBP"},
+        {"en-GB,en-US;q=0.9,en;q=0.8", "en-GB", "en-GB", "\u00a31,234,567.89"},
+        {"en-GB,en;q=0.9", "en-GB", "en-GB", "\u00a31,234,567.89"},
+        {"en-GB,en;q=0.9", "en-GB", "en-GB", "\u00a31,234,567.89"}},
+      {{"de-CH", "CHF"},
+        {"de-DE,de;q=0.9,en-US;q=0.8,en;q=0.7", "de-DE", "de", "1.234.567,89 CHF"},
+        {"de,en-US;q=0.9,en;q=0.8", "de", "de-CH", "CHF 1'234'567.89"},
+        {"de-DE,de;q=0.9", "de-DE", "de-DE", "1.234.567,89 CHF"}},
+      {{"fr-CA", "CAD"},
+        {"fr-FR,fr;q=0.9,en-US;q=0.8,en;q=0.7", "fr-FR", "fr", "1 234 567,89 $CA"},
+        {"fr,fr-FR;q=0.9,en-US;q=0.8,en;q=0.7", "fr", "fr-CA", "1 234 567,89 $"},
+        {"fr-CA,fr;q=0.9", "fr-CA", "fr-CA", "1 234 567,89 $"}},
+      {{"pt-BR", "BRL"},
+        {"pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7", "pt-BR", "pt-BR", "R$ 1.234.567,89"},
+        {"pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7", "pt-BR", "pt-BR", "R$ 1.234.567,89"},
+        {"pt-BR,pt;q=0.9", "pt-BR", "pt-BR", "R$ 1.234.567,89"}},
+      {{"ru-RU", "RUB"},
+        {"ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7", "ru-RU", "ru", "1 234 567,89 \u20bd"},
+        {"ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7", "ru-RU", "ru-RU", "1 234 567,89 \u20bd"},
+        {"ru", "ru", "ru", "1 234 567,89 \u20bd"}},
+      {{"ja-JP", "JPY"},
+        {"ja,en-US;q=0.9,en;q=0.8", "ja", "ja", "\u00a51,234,568"},
+        {"ja,en-US;q=0.9,en;q=0.8", "ja", "ja-JP", "\u00a51,234,568"},
+        {"ja", "ja", "ja", "\u00a51,234,568"}},
+      {{"zh-CN", "CNY"},
+        {"zh-CN,zh;q=0.9", "zh-CN", "zh-CN", "\u00a51,234,567.89"},
+        {"zh-CN,zh;q=0.9,zh-TW;q=0.8,zh-HK;q=0.7,en-US;q=0.6,en;q=0.5", "zh-CN", "zh-Hans-CN", "\u00a51,234,567.89"},
+        {"zh-CN,zh-Hans;q=0.9", "zh-CN", "zh-CN", "\u00a51,234,567.89"}},
+      {{"zh-Hans-CN", "CNY"},
+        {"zh-CN,zh;q=0.9", "zh-CN", "zh-CN", "\u00a51,234,567.89"},
+        {"zh-CN,zh;q=0.9,zh-TW;q=0.8,zh-HK;q=0.7,en-US;q=0.6,en;q=0.5", "zh-CN", "zh-Hans-CN", "\u00a51,234,567.89"},
+        {"zh-CN,zh-Hans;q=0.9", "zh-CN", "zh-CN", "\u00a51,234,567.89"}},
+      {{"ar-EG", "EGP"},
+        {"ar,en-US;q=0.9,en;q=0.8", "ar", "ar", "1,234,567.89 \u062c.\u0645."},
+        {"ar,en-US;q=0.9,en;q=0.8", "ar", "ar-EG", "\u0661\u066c\u0662\u0663\u0664\u066c\u0665\u0666\u0667\u066b\u0668\u0669 \u062c.\u0645."},
+        {"ar", "ar", "ar", "1,234,567.89 \u062c.\u0645."}},
+    }).map(stock -> Arguments.of((Object) stock));
+  }
+
+  private static String normalizeCurrency(String text) {
+    return text.replaceAll("[\u00a0\u202f]", " ").replaceAll("[\u061c\u200e\u200f]", "")
+      .replace('\u2019', '\'').replace('\uffe5', '\u00a5');
+  }
+
+  @Nested
+  @ParameterizedClass
+  @MethodSource("com.microsoft.playwright.tests.library.TestBrowsercontextLocale#stockLocales")
+  class StockLocales {
+    @Parameter
+    String[][] stock;
+
+    String[] expected(BrowserName browserName) {
+      return stock[browserName == BrowserName.CHROMIUM ? 1 : browserName == BrowserName.FIREFOX ? 2 : 3];
+    }
+
+    @PlaywrightTest
+    @DisplayName("LC-015 should send the same Accept-Language header as the stock browser for ${locale}")
+    void shouldSendTheSameAcceptLanguageHeaderAsTheStockBrowserForLocale(Browser browser, TestServer server, BrowserName browserName) throws Exception {
+      assumeFalse(browserName == BrowserName.WEBKIT, "fixme: Only the emulated locale is sent, Safari reduces it and adds the fallback languages");
+      assumeFalse(browserName == BrowserName.CHROMIUM || browserName == BrowserName.FIREFOX, "fail: Only the emulated locale is sent, without the fallback languages");
+      BrowserContext context = browser.newContext(new Browser.NewContextOptions().setLocale(stock[0][0]));
+      Page page = context.newPage();
+      CompletableFuture<TestServer.Request> request = server.waitForRequest("/empty.html");
+      page.navigate(server.EMPTY_PAGE);
+      assertEquals(expected(browserName)[0], request.get().headers.get("accept-language"));
+      context.close();
+    }
+
+    @PlaywrightTest
+    @DisplayName("LC-016 should have the same navigator.language as the stock browser for ${locale}")
+    void shouldHaveTheSameNavigatorLanguageAsTheStockBrowserForLocale(Browser browser, BrowserName browserName) {
+      String locale = stock[0][0];
+      assumeFalse(browserName == BrowserName.WEBKIT && !Env.isMac, "fixme: The emulated locale is not reduced in the same way as in Safari");
+      assumeFalse((browserName == BrowserName.CHROMIUM || browserName == BrowserName.FIREFOX)
+        && Arrays.asList("de-CH", "fr-CA", "ja-JP", "zh-Hans-CN", "ar-EG").contains(locale), "fail: The emulated locale is used as is");
+      BrowserContext context = browser.newContext(new Browser.NewContextOptions().setLocale(locale));
+      Page page = context.newPage();
+      assertEquals(expected(browserName)[1], page.evaluate("() => navigator.language"));
+      context.close();
+    }
+
+    @PlaywrightTest
+    @DisplayName("LC-017 should have the same default Intl locale as the stock browser for ${locale}")
+    void shouldHaveTheSameDefaultIntlLocaleAsTheStockBrowserForLocale(Browser browser, BrowserName browserName) {
+      String locale = stock[0][0];
+      assumeFalse(browserName == BrowserName.WEBKIT && !Env.isMac, "fixme: The emulated locale is not reduced in the same way as in Safari");
+      assumeFalse(browserName == BrowserName.CHROMIUM && Arrays.asList("de-CH", "fr-CA", "ru-RU", "ja-JP", "zh-Hans-CN", "ar-EG").contains(locale),
+        "fail: Chrome uses its UI language");
+      BrowserContext context = browser.newContext(new Browser.NewContextOptions().setLocale(locale));
+      Page page = context.newPage();
+      Map<?, ?> result = (Map<?, ?>) page.evaluate("currency => ({\n" +
+        "  intl: new Intl.NumberFormat().resolvedOptions().locale,\n" +
+        "  formatted: new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(1234567.891),\n" +
+        "})", stock[0][1]);
+      assertEquals(expected(browserName)[2], result.get("intl"));
+      assertEquals(expected(browserName)[3], normalizeCurrency((String) result.get("formatted")));
+      context.close();
+    }
   }
 }

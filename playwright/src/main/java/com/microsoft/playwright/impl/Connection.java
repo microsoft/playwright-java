@@ -313,7 +313,8 @@ public class Connection extends EventEmitter {
     }
     // java: upstream always sends a timeout, 0 by default; here null stays absent.
     if (options.timeout != null) {
-      metadata.addProperty("timeout", options.timeout);
+      // java: JSON.stringify writes non-finite numbers as null.
+      metadata.addProperty("timeout", Double.isFinite(options.timeout) ? options.timeout : null);
     }
     message.add("metadata", metadata);
     // java: registered before sending, the callback is looked up by id only when a reply arrives.
@@ -541,7 +542,7 @@ public class Connection extends EventEmitter {
     }
     WaitableResult<JsonElement> result = sendMessageToServer(object, method, params, options);
     Double timeout = options.timeout;
-    if (timeout == null || timeout == 0) {
+    if (timeout == null || timeout == 0 || !Double.isFinite(timeout)) {
       return rootObject.runUntil(() -> {}, result);
     }
     // The driver enforces the timeout, but the driver itself may hang.

@@ -509,5 +509,11 @@ public class TestBrowsercontextBasic {
     page.close();
   }
 
+  @PlaywrightTest
+  @DisplayName("BC-030 default user agent")
+  void defaultUserAgent(Browser browser, Page page) {
+    assertEquals(browser.userAgent(), page.evaluate("() => navigator.userAgent"));
+  }
+
   // BC-031 should create two pages in parallel in various contexts: not ported, see upstream_not_ported.txt.
 }

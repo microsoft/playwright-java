@@ -18,5 +18,6 @@
 
 package com.microsoft.playwright.impl.protocol;
 
-public class BrowserDefaultUserAgentForTestParams {
+public class WorkerWebSocketEvent {
+  public com.microsoft.playwright.impl.WebSocketImpl webSocket;
 }

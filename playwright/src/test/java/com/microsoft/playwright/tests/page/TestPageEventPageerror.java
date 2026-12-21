@@ -333,4 +333,26 @@ public class TestPageEventPageerror {
       assertTrue(error.message.contains("illegal character"));
     }
   }
+
+  @PlaywrightTest
+  @DisplayName("ER-025 should capture ten frames for cross-origin errors")
+  void shouldCaptureTenFramesForCrossOriginErrors(Page page, TestServer server, BrowserName browserName, Browser browser) {
+    org.junit.jupiter.api.Assumptions.assumeTrue(browserName == BrowserName.CHROMIUM && browserMajorVersion(browser) >= 155,
+      "Chromium reports cross-origin errors without an exception object.");
+    String scriptUrl = server.CROSS_PROCESS_PREFIX + "/deep-error.js";
+    server.setRoute("/deep-error.js", (req, res) -> {
+      res.setHeader("Content-Type", "text/javascript");
+      res.end("function recurse(depth) {\n  if (depth)\n    recurse(depth - 1);\n  else\n    throw new Error('Deep error');\n}\nrecurse(20);");
+    });
+    server.setRoute("/deep-error.html", (req, res) -> {
+      res.setHeader("Content-Type", "text/html");
+      res.end("<script src=\"" + scriptUrl + "\"></script>");
+    });
+    PageError error = waitForPageError(page, () -> page.navigate(server.PREFIX + "/deep-error.html"));
+    List<String> expected = new ArrayList<>();
+    expected.add("Uncaught Error: Deep error");
+    expected.add("    at recurse (" + scriptUrl + ":5:11)");
+    expected.addAll(Collections.nCopies(9, "    at recurse (" + scriptUrl + ":3:5)"));
+    assertEquals(String.join("\n", expected), error.stack);
+  }
 }

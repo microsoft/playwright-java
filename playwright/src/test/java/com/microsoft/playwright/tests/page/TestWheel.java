@@ -221,6 +221,29 @@ public class TestWheel {
     assertEquals(0, page.evaluate("window.scrollY"));
   }
 
+  @PlaywrightTest
+  @DisplayName("MO-024 should scroll the element that was just added under the mouse")
+  void shouldScrollTheElementThatWasJustAddedUnderTheMouse(Page page) {
+    page.setContent("<style>body { margin: 0 }</style><div style=\"height: 5000px;\"></div>");
+    page.mouse().move(50, 60);
+    for (int i = 0; i < 5; i++) {
+      rafraf(page);
+      page.evaluate("() => {\n" +
+        "  document.querySelector('#scroller')?.remove();\n" +
+        "  const scroller = document.createElement('div');\n" +
+        "  scroller.id = 'scroller';\n" +
+        "  scroller.style.cssText = 'position: fixed; left: 0; top: 0; width: 300px; height: 300px; overflow: auto;';\n" +
+        "  scroller.innerHTML = '<div style=\"height: 3000px;\"></div>';\n" +
+        "  document.body.appendChild(scroller);\n" +
+        "}");
+      Map<String, Object> expected = mapOf("scroller", 100, "page", 0);
+      page.mouse().wheel(0, 100);
+      page.waitForCondition(() -> expected.equals(page.evaluate("() => ({ scroller: document.querySelector('#scroller').scrollTop, page: window.scrollY })")),
+        new Page.WaitForConditionOptions().setTimeout(5000));
+      assertEquals(expected, page.evaluate("() => ({ scroller: document.querySelector('#scroller').scrollTop, page: window.scrollY })"));
+    }
+  }
+
   private static void listenForWheelEvents(Page page, String selector) {
     page.evaluate("selector => {\n" +
       "  document.querySelector(selector).addEventListener('wheel', event => {\n" +

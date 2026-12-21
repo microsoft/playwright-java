@@ -77,6 +77,31 @@ public class TestBrowsercontextUserAgent {
   }
 
   @PlaywrightTest
+  @DisplayName("UA-008 should change user agent for existing and new pages")
+  void shouldChangeUserAgentForExistingAndNewPages(ContextFactory contextFactory, Browser browser, TestServer server) throws Exception {
+    BrowserContext context = contextFactory.newContext(new Browser.NewContextOptions().setUserAgent("original-user-agent"));
+    Page page = context.newPage();
+    page.navigate(server.EMPTY_PAGE);
+    String defaultUserAgent = browser.userAgent();
+    context.setUserAgent("updated-user-agent");
+    assertEquals("updated-user-agent", page.evaluate("() => navigator.userAgent"));
+
+    Page newPage = context.newPage();
+    for (Page p : java.util.Arrays.asList(page, newPage)) {
+      CompletableFuture<TestServer.Request> requestPromise = server.waitForRequest("/empty.html");
+      p.navigate(server.EMPTY_PAGE);
+      TestServer.Request request = requestPromise.get();
+      assertEquals("updated-user-agent", request.headers.get("user-agent"));
+      assertEquals("updated-user-agent", p.evaluate("() => navigator.userAgent"));
+    }
+    CompletableFuture<TestServer.Request> requestPromise = server.waitForRequest("/empty.html");
+    context.request().get(server.EMPTY_PAGE);
+    TestServer.Request request = requestPromise.get();
+    assertEquals("updated-user-agent", request.headers.get("user-agent"));
+    assertEquals(defaultUserAgent, browser.userAgent());
+  }
+
+  @PlaywrightTest
   @DisplayName("UA-002 should work for subframes")
   void shouldWorkForSubframes(Browser browser, TestServer server) throws Exception {
     {

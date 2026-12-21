@@ -230,6 +230,16 @@ public class TestPageScreenshot {
       assertTrue(screenshotError.getMessage().contains("Expected options.clip.width to be greater than 0"));
     }
 
+    @PlaywrightTest
+    @DisplayName("SS-100 should round down a fractional clip size")
+    void shouldRoundDownAFractionalClipSize(Page page) {
+      page.setViewportSize(500, 500);
+      com.microsoft.playwright.fixtures.ImageComparator.Image screenshot =
+        com.microsoft.playwright.fixtures.ImageComparator.decode(page.screenshot(new Page.ScreenshotOptions().setClip(0, 0, 100.6, 50.5)));
+      assertEquals(100, screenshot.width);
+      assertEquals(50, screenshot.height);
+    }
+
     // SS-010 should run in parallel: not ported, see upstream_not_ported.txt.
 
     @PlaywrightTest

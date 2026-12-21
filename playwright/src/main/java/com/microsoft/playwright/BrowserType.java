@@ -354,6 +354,13 @@ public interface BrowserType {
      * If specified, traces are saved into this directory.
      */
     public @Nullable Path tracesDir;
+    /**
+     * Sets the initial preferences for the launched WebKit browser on macOS, Linux, and Windows.  Use WebKit preference names
+     * with the exact capitalization and values of the types that WebKit expects.  These preferences apply to all contexts in
+     * the browser.  The available preferences and their effects depend on the platform and WebKit version.  WebKit or
+     * Playwright can override them during page initialization.
+     */
+    public @Nullable Map<String, Object> webkitSettings;
 
     /**
      * <strong>NOTE:</strong> Use custom browser args at your own risk, as some of them may break Playwright functionality.
@@ -525,6 +532,16 @@ public interface BrowserType {
      */
     public LaunchOptions setTracesDir(Path tracesDir) {
       this.tracesDir = tracesDir;
+      return this;
+    }
+    /**
+     * Sets the initial preferences for the launched WebKit browser on macOS, Linux, and Windows.  Use WebKit preference names
+     * with the exact capitalization and values of the types that WebKit expects.  These preferences apply to all contexts in
+     * the browser.  The available preferences and their effects depend on the platform and WebKit version.  WebKit or
+     * Playwright can override them during page initialization.
+     */
+    public LaunchOptions setWebkitSettings(Map<String, Object> webkitSettings) {
+      this.webkitSettings = webkitSettings;
       return this;
     }
   }
@@ -830,6 +847,13 @@ public interface BrowserType {
      * operating system. It makes the execution of the tests non-deterministic.
      */
     public @Nullable Optional<ViewportSize> viewportSize;
+    /**
+     * Sets the initial preferences for the launched WebKit browser on macOS, Linux, and Windows.  Use WebKit preference names
+     * with the exact capitalization and values of the types that WebKit expects.  These preferences apply to all contexts in
+     * the browser.  The available preferences and their effects depend on the platform and WebKit version.  WebKit or
+     * Playwright can override them during page initialization.
+     */
+    public @Nullable Map<String, Object> webkitSettings;
 
     /**
      * Whether to automatically download all the attachments. Defaults to {@code true} where all the downloads are accepted.
@@ -1358,6 +1382,16 @@ public interface BrowserType {
      */
     public LaunchPersistentContextOptions setViewportSize(@Nullable ViewportSize viewportSize) {
       this.viewportSize = Optional.ofNullable(viewportSize);
+      return this;
+    }
+    /**
+     * Sets the initial preferences for the launched WebKit browser on macOS, Linux, and Windows.  Use WebKit preference names
+     * with the exact capitalization and values of the types that WebKit expects.  These preferences apply to all contexts in
+     * the browser.  The available preferences and their effects depend on the platform and WebKit version.  WebKit or
+     * Playwright can override them during page initialization.
+     */
+    public LaunchPersistentContextOptions setWebkitSettings(Map<String, Object> webkitSettings) {
+      this.webkitSettings = webkitSettings;
       return this;
     }
   }

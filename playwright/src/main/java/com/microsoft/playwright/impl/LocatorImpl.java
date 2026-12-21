@@ -681,7 +681,9 @@ class LocatorImpl implements Locator {
   public void waitFor(WaitForOptions options) {
     if (options == null)
       options = new WaitForOptions();
-    FrameWaitForSelectorParams params = Utils.toProtocol(options, FrameWaitForSelectorParams.class);
+    // java: the protocol validator drops timeout before serializing options; Infinity must not enter Gson.
+    FrameWaitForSelectorParams params = new FrameWaitForSelectorParams();
+    params.state = options.state == null ? null : options.state.name().toLowerCase();
     params.selector = selector;
     params.strict = true;
     params.omitReturnValue = true;

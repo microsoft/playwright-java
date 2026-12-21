@@ -828,6 +828,55 @@ public class TestBrowsercontextStorageState {
   }
 
   @PlaywrightTest
+  @DisplayName("ST-034 should round-trip typed arrays in IndexedDB")
+  void shouldRoundTripTypedArraysInIndexedDB(Page page, TestServer server, ContextFactory contextFactory) {
+    List<String> names = new ArrayList<>(asList("Int8Array", "Uint8Array", "Uint8ClampedArray", "Int16Array", "Uint16Array",
+      "Int32Array", "Uint32Array", "Float16Array", "Float32Array", "Float64Array", "BigInt64Array", "BigUint64Array"));
+    page.navigate(server.EMPTY_PAGE);
+    page.evaluate("names => new Promise((resolve, reject) => {\n" +
+      "  const request = indexedDB.open('typed-arrays', 1);\n" +
+      "  request.onupgradeneeded = () => request.result.createObjectStore('store');\n" +
+      "  request.onerror = () => reject(request.error);\n" +
+      "  request.onsuccess = () => {\n" +
+      "    const db = request.result;\n" +
+      "    const transaction = db.transaction('store', 'readwrite');\n" +
+      "    const store = transaction.objectStore('store');\n" +
+      "    for (const name of names) {\n" +
+      "      const items = name.startsWith('Big') ? [1n, 2n, 3n] : [1, 2, 3];\n" +
+      "      store.put(new window[name](items).subarray(1), name);\n" +
+      "    }\n" +
+      "    transaction.oncomplete = () => { db.close(); resolve(); };\n" +
+      "    transaction.onerror = () => reject(transaction.error);\n" +
+      "  };\n" +
+      "})", names);
+    String storageState = page.context().storageState(new BrowserContext.StorageStateOptions().setIndexedDB(true));
+    BrowserContext context = contextFactory.newContext(new Browser.NewContextOptions().setStorageState(storageState));
+    Page restoredPage = context.newPage();
+    restoredPage.navigate(server.EMPTY_PAGE);
+    Object entries = restoredPage.evaluate("async () => {\n" +
+      "  const db = await new Promise((resolve, reject) => {\n" +
+      "    const request = indexedDB.open('typed-arrays', 1);\n" +
+      "    request.onerror = () => reject(request.error);\n" +
+      "    request.onsuccess = () => resolve(request.result);\n" +
+      "  });\n" +
+      "  const transaction = db.transaction('store', 'readonly');\n" +
+      "  const store = transaction.objectStore('store');\n" +
+      "  transaction.oncomplete = () => db.close();\n" +
+      "  const [keys, values] = await Promise.all([store.getAllKeys(), store.getAll()].map(request => new Promise((resolve, reject) => {\n" +
+      "    request.onsuccess = () => resolve(request.result);\n" +
+      "    request.onerror = () => reject(request.error);\n" +
+      "  })));\n" +
+      "  return keys.map((key, i) => [key, values[i].constructor.name, [...values[i]].join()]);\n" +
+      "}");
+    java.util.Collections.sort(names);
+    List<List<String>> expected = new ArrayList<>();
+    for (String name : names) {
+      expected.add(asList(name, name, "2,3"));
+    }
+    assertEquals(expected, entries);
+  }
+
+  @PlaywrightTest
   @DisplayName("ST-033 should read IndexedDB values in the encoding of older versions")
   void shouldReadIndexedDBValuesInTheEncodingOfOlderVersions(ContextFactory contextFactory, TestServer server) {
     String storageState = js("{\n" +

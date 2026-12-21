@@ -21,5 +21,6 @@ package com.microsoft.playwright.impl.protocol;
 public class BrowserInitializer {
   public String version;
   public String name;
+  public String userAgent;
   public String browserName;
 }

@@ -462,6 +462,20 @@ public class TestBrowsercontextFetch {
   }
 
   @PlaywrightTest
+  @DisplayName("FE-192 should send browser context cookies with longer paths first")
+  void shouldSendBrowserContextCookiesWithLongerPathsFirst(Page page, TestServer server) throws Exception {
+    server.setRoute("/setcookie.html", (req, res) -> {
+      res.setHeader("Set-Cookie", Arrays.asList("sid=site; path=/", "sid=input; path=/input", "theme=dark; path=/"));
+      res.end();
+    });
+    page.navigate(server.PREFIX + "/setcookie.html");
+    CompletableFuture<TestServer.Request> requestPromise = server.waitForRequest("/input/button.html");
+    page.request().get(server.PREFIX + "/input/button.html");
+    TestServer.Request request = requestPromise.get();
+    assertEquals("sid=input; sid=site; theme=dark", request.headers.get("cookie"));
+  }
+
+  @PlaywrightTest
   @DisplayName("FE-112 should support cookie with empty value")
   void shouldSupportCookieWithEmptyValue(BrowserContext context, Page page, TestServer server) {
     server.setRoute("/setcookie.html", (req, res) -> {

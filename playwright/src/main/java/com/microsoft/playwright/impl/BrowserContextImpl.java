@@ -300,7 +300,7 @@ public class BrowserContextImpl extends ChannelOwner implements BrowserContext {
     HarContentPolicy content = recordHar.recordHarContent != null ? recordHar.recordHarContent
       : (recordHar.recordHarOmitContent != null && recordHar.recordHarOmitContent ? HarContentPolicy.OMIT : defaultContent);
     tracing.recordIntoHAR(recordHar.recordHarPath, null, recordHar.recordHarUrlFilter, content,
-      recordHar.recordHarMode != null ? recordHar.recordHarMode : HarMode.FULL, null);
+      recordHar.recordHarMode != null ? recordHar.recordHarMode : HarMode.FULL, null, null);
   }
 
   private void onPage(PageImpl page) {
@@ -331,6 +331,10 @@ public class BrowserContextImpl extends ChannelOwner implements BrowserContext {
     emit(Events.BrowserContext.REQUEST_FAILED, request);
     if (page != null) {
       page.emit(Events.Page.REQUEST_FAILED, request);
+    }
+    ResponseImpl response = request.existingResponse();
+    if (response != null) {
+      response.finishedPromise.complete(null);
     }
   }
 
@@ -533,6 +537,14 @@ public class BrowserContextImpl extends ChannelOwner implements BrowserContext {
   }
 
   @Override
+  public void setUserAgent(String userAgent) {
+    BrowserContextSetUserAgentParams params = new BrowserContextSetUserAgentParams();
+    params.userAgent = userAgent;
+    channel.setUserAgent(params, NO_TIMEOUT);
+    options.userAgent = userAgent;
+  }
+
+  @Override
   public void setOffline(boolean offline) {
     BrowserContextSetOfflineParams params = new BrowserContextSetOfflineParams();
     params.offline = offline;
@@ -662,7 +674,15 @@ public class BrowserContextImpl extends ChannelOwner implements BrowserContext {
       throw new PlaywrightException("Route from har is not supported in thin clients");
     }
     if (options.update != null && options.update) {
-      tracing.recordIntoHAR(har, null, options.url, convertType(options.updateContent, HarContentPolicy.class), options.updateMode, null);
+      Consumer<Route> handler = HarRouter.createHarUpdateHandler(tracing, har, null, options.url,
+        convertType(options.updateContent, HarContentPolicy.class), options.updateMode);
+      Object url = options.url != null ? options.url : "**/*";
+      // java: route() has an overload per URLMatch type.
+      if (url instanceof Pattern) {
+        route((Pattern) url, handler);
+      } else {
+        route((String) url, handler);
+      }
       return;
     }
     HarRouter harRouter = HarRouter.create(localUtils, har, options.notFound != null ? options.notFound : HarNotFound.ABORT, options.url);
