@@ -279,7 +279,10 @@ public class TestExpectMisc {
     @DisplayName("EX-200 pass nested")
     void passNested(Page page) {
       page.setContent("<div></div>");
-      page.evalOnSelector("div", "e => e.foo = { nested: { a: 1, b: 'string', c: new Date(1627503992000) } }");
+      page.evalOnSelector("div", "e => {\n" +
+        "  Object.assign(e, { foo: null });\n" +
+        "  setTimeout(() => Object.assign(e, { foo: { nested: { a: 1, b: 'string', c: new Date(1627503992000) } } }), 1000);\n" +
+        "}");
       Locator locator = page.locator("div");
       assertThat(locator).hasJSProperty("foo.nested", mapOf("a", 1, "b", "string", "c", new Date(1627503992000L)));
       assertThat(locator).hasJSProperty("foo.nested.a", 1);

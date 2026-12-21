@@ -2605,6 +2605,10 @@ public interface Page extends AutoCloseable {
     /**
      * If specified, updates the given HAR with the actual network information instead of serving from file. The file is
      * written to disk when {@link com.microsoft.playwright.BrowserContext#close BrowserContext.close()} is called.
+     *
+     * <p> Only requests that reach this handler in the route chain are recorded. Requests handled by another route before reaching
+     * this handler are not recorded. See {@link com.microsoft.playwright.Route#fallback Route.fallback()} for the order of the
+     * handlers.
      */
     public @Nullable Boolean update;
     /**
@@ -2639,6 +2643,10 @@ public interface Page extends AutoCloseable {
     /**
      * If specified, updates the given HAR with the actual network information instead of serving from file. The file is
      * written to disk when {@link com.microsoft.playwright.BrowserContext#close BrowserContext.close()} is called.
+     *
+     * <p> Only requests that reach this handler in the route chain are recorded. Requests handled by another route before reaching
+     * this handler are not recorded. See {@link com.microsoft.playwright.Route#fallback Route.fallback()} for the order of the
+     * handlers.
      */
     public RouteFromHAROptions setUpdate(boolean update) {
       this.update = update;

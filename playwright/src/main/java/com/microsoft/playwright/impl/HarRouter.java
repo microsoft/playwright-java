@@ -28,6 +28,9 @@ import com.microsoft.playwright.impl.protocol.LocalUtilsHarLookupResult;
 import com.microsoft.playwright.impl.protocol.LocalUtilsHarOpenParams;
 import com.microsoft.playwright.impl.protocol.LocalUtilsHarOpenResult;
 import com.microsoft.playwright.impl.protocol.NameValue;
+import com.microsoft.playwright.impl.protocol.TracingHarRecordRequestParams;
+import com.microsoft.playwright.options.HarContentPolicy;
+import com.microsoft.playwright.options.HarMode;
 import com.microsoft.playwright.options.HarNotFound;
 import com.microsoft.playwright.options.HttpHeader;
 
@@ -38,10 +41,28 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
+import java.util.function.Consumer;
 
 import static com.microsoft.playwright.impl.LoggingSupport.logApiIfEnabled;
 
 class HarRouter {
+  // java: the options object of upstream is positional, url is a String glob or a Pattern.
+  static Consumer<Route> createHarUpdateHandler(TracingImpl tracing, Path har, PageImpl page, Object url,
+                                               HarContentPolicy updateContent, HarMode updateMode) {
+    String harId = tracing.recordIntoHAR(har, page, url, updateContent, updateMode, null, true);
+    return route -> {
+      TracingHarRecordRequestParams params = new TracingHarRecordRequestParams();
+      params.harId = harId;
+      params.request = (RequestImpl) route.request();
+      try {
+        tracing.channel.harRecordRequest(params, ChannelOwner.NO_TIMEOUT);
+      } catch (PlaywrightException e) {
+        // java: upstream deliberately ignores errors from harRecordRequest.
+      }
+      route.fallback();
+    };
+  }
+
   private final LocalUtils localUtils;
   private final String harId;
   private final HarNotFound notFoundAction;

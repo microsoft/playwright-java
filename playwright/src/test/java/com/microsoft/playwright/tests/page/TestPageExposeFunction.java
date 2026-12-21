@@ -242,6 +242,27 @@ public class TestPageExposeFunction {
   }
 
   @PlaywrightTest
+  @DisplayName("EF-030 should transfer typed arrays")
+  void shouldTransferTypedArrays(Page page) {
+    Object[] received = {null};
+    page.exposeFunction("reverse", args -> {
+      received[0] = args[0];
+      float[] value = (float[]) args[0];
+      float[] reversed = value.clone();
+      for (int i = 0; i < value.length; i++) {
+        reversed[i] = value[value.length - 1 - i];
+      }
+      return reversed;
+    });
+    Object result = page.evaluate("async () => {\n" +
+      "  const reversed = await window['reverse'](new Float32Array([0.5, 1.5, 2.5, 3.5]).subarray(1));\n" +
+      "  return [reversed.constructor.name, ...reversed];\n" +
+      "}");
+    org.junit.jupiter.api.Assertions.assertArrayEquals(new float[]{1.5f, 2.5f, 3.5f}, (float[]) received[0]);
+    assertEquals(java.util.Arrays.asList("Float32Array", 3.5, 2.5, 1.5), result);
+  }
+
+  @PlaywrightTest
   @DisplayName("EF-014 should throw for duplicate registrations")
   void shouldThrowForDuplicateRegistrations(Page page) {
     page.exposeFunction("foo", args -> null);

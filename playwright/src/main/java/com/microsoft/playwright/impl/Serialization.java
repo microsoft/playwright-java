@@ -101,6 +101,9 @@ class Serialization {
     if (value.r != null)
       return Pattern.compile(value.r.p, fromJsRegexFlags(value.r.f));
     if (value.ta != null) {
+      // java: Java 8 has no half-precision array, use the upstream Float32Array fallback.
+      if ("f16".equals(value.ta.k))
+        return float16ToFloat32Array(value.ta.b);
       Class<?> ctor = typedArrayKindToConstructor.get(value.ta.k);
       // java: an unknown kind fails here instead of in the constructor call.
       if (ctor == null)
@@ -484,6 +487,25 @@ class Serialization {
     }
     long[] result = new long[bytes.length / 8];
     buffer.asLongBuffer().get(result);
+    return result;
+  }
+
+  // java: float16ToFloat32Array from isomorphic/typedArrays.ts, with little-endian bytes.
+  private static float[] float16ToFloat32Array(byte[] bytes) {
+    short[] source = new short[bytes.length / 2];
+    ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(source);
+    float[] result = new float[source.length];
+    for (int i = 0; i < source.length; i++) {
+      int sign = (source[i] & 0x8000) != 0 ? -1 : 1;
+      int exponent = (source[i] >> 10) & 0x1f;
+      int fraction = source[i] & 0x3ff;
+      if (exponent == 0)
+        result[i] = (float) ((double) sign * fraction * Math.pow(2, -24));
+      else if (exponent == 0x1f)
+        result[i] = fraction != 0 ? Float.NaN : sign * Float.POSITIVE_INFINITY;
+      else
+        result[i] = (float) (sign * (1 + fraction / 1024.0) * Math.pow(2, exponent - 15));
+    }
     return result;
   }
 

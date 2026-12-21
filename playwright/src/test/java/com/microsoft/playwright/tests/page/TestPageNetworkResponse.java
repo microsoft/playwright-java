@@ -49,6 +49,7 @@ import java.util.regex.Pattern;
 import static com.microsoft.playwright.fixtures.Utils.asset;
 import static com.microsoft.playwright.fixtures.Utils.browserMajorVersion;
 import static com.microsoft.playwright.fixtures.Utils.mapOf;
+import static java.util.Arrays.asList;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -192,6 +193,30 @@ public class TestPageNetworkResponse {
   }
 
   @PlaywrightTest
+  @DisplayName("NE-149 should finish when the page aborts a streaming response")
+  void shouldFinishWhenThePageAbortsAStreamingResponse(Page page, TestServer server) {
+    server.setRoute("/stream", (request, response) -> {
+      response.writeHead(200, "Content-Type", "text/plain");
+      response.write("first chunk");
+    });
+    page.navigate(server.EMPTY_PAGE);
+    AtomicReference<Request> failedRequest = new AtomicReference<>();
+    page.onRequestFailed(request -> {
+      failedRequest.compareAndSet(null, request);
+    });
+    Response response = page.waitForResponse(server.PREFIX + "/stream", () ->
+      page.evaluate("async () => {\n" +
+        "  const controller = new AbortController();\n" +
+        "  const response = await fetch('/stream', { signal: controller.signal });\n" +
+        "  await response.body.getReader().read();\n" +
+        "  controller.abort();\n" +
+        "}"));
+    page.waitForCondition(() -> failedRequest.get() != null);
+    assertEquals(response.request(), failedRequest.get());
+    response.finished();
+  }
+
+  @PlaywrightTest
   @DisplayName("NE-039 should return body")
   void shouldReturnBody(Page page, TestServer server) throws Exception {
     Response response = page.navigate(server.PREFIX + "/pptr.png");
@@ -235,6 +260,21 @@ public class TestPageNetworkResponse {
     byte[] body = response.body();
     assertEquals(true, Arrays.equals(body, buffer));
     assertTrue(Arrays.equals(bytes, (byte[]) bytesReceived[0]));
+  }
+
+  @PlaywrightTest
+  @DisplayName("NE-150 should not split set-cookie headers at a comma inside the value")
+  void shouldNotSplitSetCookieHeadersAtACommaInsideTheValue(Page page, TestServer server) {
+    List<String> cookies = asList("a=b; Expires=Wed, 21 Oct 2037 07:28:00 GMT; Path=/",
+      "c=d, e", "f=g; Expires=Wed, 21 Oct 2037 07:28:00 GMT");
+    server.setRoute("/headers", (request, response) -> {
+      response.writeHead(200);
+      response.setHeader("Set-Cookie", cookies);
+      response.end();
+    });
+    Response response = page.navigate(server.PREFIX + "/headers");
+    assertEquals(cookies, response.headerValues("set-cookie"));
+    assertEquals(String.join("\n", cookies), response.headerValue("set-cookie"));
   }
 
   @PlaywrightTest

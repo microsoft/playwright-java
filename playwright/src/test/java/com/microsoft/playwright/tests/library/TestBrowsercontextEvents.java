@@ -191,8 +191,9 @@ public class TestBrowsercontextEvents {
 
   @PlaywrightTest
   @DisplayName("BC-040 dialog event should work in popup 2")
-  @DisabledOnBrowser(value = BrowserName.FIREFOX, reason = "fixme: dialog from javascript: url is not reported at all")
-  void dialogEventShouldWorkInPopup2(Page page) throws Exception {
+  void dialogEventShouldWorkInPopup2(Page page, BrowserName browserName) throws Exception {
+    org.junit.jupiter.api.Assumptions.assumeFalse(browserName == BrowserName.FIREFOX && !com.microsoft.playwright.fixtures.Env.isBidi(),
+      "fixme: dialog from javascript: url is not reported at all");
     Dialog[] dialog = {null};
     // Java: the dialog is accepted in the handler.
     page.context().onDialog(d -> {

@@ -401,6 +401,10 @@ public interface BrowserContext extends AutoCloseable {
     /**
      * If specified, updates the given HAR with the actual network information instead of serving from file. The file is
      * written to disk when {@link com.microsoft.playwright.BrowserContext#close BrowserContext.close()} is called.
+     *
+     * <p> Only requests that reach this handler in the route chain are recorded. Requests handled by another route before reaching
+     * this handler are not recorded. See {@link com.microsoft.playwright.Route#fallback Route.fallback()} for the order of the
+     * handlers.
      */
     public @Nullable Boolean update;
     /**
@@ -435,6 +439,10 @@ public interface BrowserContext extends AutoCloseable {
     /**
      * If specified, updates the given HAR with the actual network information instead of serving from file. The file is
      * written to disk when {@link com.microsoft.playwright.BrowserContext#close BrowserContext.close()} is called.
+     *
+     * <p> Only requests that reach this handler in the route chain are recorded. Requests handled by another route before reaching
+     * this handler are not recorded. See {@link com.microsoft.playwright.Route#fallback Route.fallback()} for the order of the
+     * handlers.
      */
     public RouteFromHAROptions setUpdate(boolean update) {
       this.update = update;
@@ -1608,6 +1616,13 @@ public interface BrowserContext extends AutoCloseable {
    * @since v1.59
    */
   void setStorageState(Path storageState);
+  /**
+   * Changes the user agent for all existing pages and pages created later in this browser context.
+   *
+   * @param userAgent The user agent to use in this browser context.
+   * @since v1.67
+   */
+  void setUserAgent(String userAgent);
   /**
    *
    *

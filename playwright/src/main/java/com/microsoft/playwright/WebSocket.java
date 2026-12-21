@@ -21,8 +21,11 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 /**
- * The {@code WebSocket} class represents WebSocket connections within a page. It provides the ability to inspect and
- * manipulate the data being transmitted and received.
+ * The {@code WebSocket} class represents WebSocket connections within a page or worker. It provides the ability to inspect
+ * the data being transmitted and received.
+ *
+ * <p> Use {@link com.microsoft.playwright.Page#onWebSocket Page.onWebSocket()} or {@link
+ * com.microsoft.playwright.Worker#onWebSocket Worker.onWebSocket()} to observe new connections.
  *
  * <p> If you want to intercept or modify WebSocket frames, consider using {@code WebSocketRoute}.
  */

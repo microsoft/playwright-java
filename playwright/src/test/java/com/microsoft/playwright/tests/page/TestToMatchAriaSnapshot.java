@@ -17,6 +17,8 @@
 package com.microsoft.playwright.tests.page;
 
 import com.microsoft.playwright.Page;
+import com.microsoft.playwright.Locator;
+import com.microsoft.playwright.options.AriaRole;
 import com.microsoft.playwright.assertions.LocatorAssertions;
 import com.microsoft.playwright.assertions.PageAssertions;
 import com.microsoft.playwright.fixtures.Fixme;
@@ -186,6 +188,21 @@ public class TestToMatchAriaSnapshot {
   }
 
   @PlaywrightTest
+  @DisplayName("AR-179 should distinguish empty and omitted accessible names")
+  void shouldDistinguishEmptyAndOmittedAccessibleNames(Page page) {
+    page.setContent("<button>Send</button><button></button>");
+    Locator named = page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Send"));
+    Locator unnamed = page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("").setExact(true));
+    assertThat(named).matchesAriaSnapshot("- button");
+    assertThat(unnamed).matchesAriaSnapshot("- button");
+    assertThat(named).not().matchesAriaSnapshot("- button \"\"", new LocatorAssertions.MatchesAriaSnapshotOptions().setTimeout(500));
+    assertThat(unnamed).matchesAriaSnapshot("- button \"\"");
+    assertThat(unnamed).matchesAriaSnapshot("- button /^$/", new LocatorAssertions.MatchesAriaSnapshotOptions().setTimeout(500));
+    assertThat(named).not().matchesAriaSnapshot("- button /^$/");
+    assertThat(unnamed).not().matchesAriaSnapshot("- button /.+/");
+  }
+
+  @PlaywrightTest
   @DisplayName("AR-117 should allow text nodes")
   void shouldAllowTextNodes(Page page) {
     page.setContent("\n" +
@@ -255,6 +272,20 @@ public class TestToMatchAriaSnapshot {
           "    ", new PageAssertions.MatchesAriaSnapshotOptions().setTimeout(1000)));
       assertTrue(stripAnsi(e.getMessage()).contains(" attribute must be a boolean or \"mixed\""));
     }
+  }
+
+  @PlaywrightTest
+  @DisplayName("AR-178 active attribute")
+  void activeAttribute(Page page) {
+    page.setContent("<button>Save</button><button>Cancel</button>");
+    Locator save = page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Save"));
+    save.focus();
+    assertThat(save).matchesAriaSnapshot("- button \"Save\" [active]");
+    assertThat(save).matchesAriaSnapshot("- button \"Save\" [active=true]");
+    page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Cancel")).focus();
+    assertThat(save).not().isFocused();
+    assertThat(save).matchesAriaSnapshot("- button \"Save\" [active=false]");
+    assertThat(save).not().matchesAriaSnapshot("- button \"Save\" [active]", new LocatorAssertions.MatchesAriaSnapshotOptions().setTimeout(500));
   }
 
   @PlaywrightTest
@@ -1110,5 +1141,34 @@ public class TestToMatchAriaSnapshot {
     assertThat(page).matchesAriaSnapshot("\n" +
         "    - textbox \"Zip\" [invalid]\n" +
         "  ");
+  }
+
+  @PlaywrightTest
+  @DisplayName("AR-175 should match placeholder")
+  void shouldMatchPlaceholder(Page page) {
+    page.setContent("<input aria-label=\"Email\" placeholder=\"you@example.com\">");
+    assertThat(page).matchesAriaSnapshot("\n" +
+      "    - textbox \"Email\":\n" +
+      "      - /placeholder: you@example.com\n" +
+      "  ");
+    assertThat(page).matchesAriaSnapshot("\n" +
+      "    - textbox \"Email\":\n" +
+      "      - /placeholder: /you@.*/\n" +
+      "  ");
+    assertThat(page).not().matchesAriaSnapshot("\n" +
+      "    - textbox \"Email\":\n" +
+      "      - /placeholder: wrong\n" +
+      "  ", new PageAssertions.MatchesAriaSnapshotOptions().setTimeout(1000));
+  }
+
+  @PlaywrightTest
+  @DisplayName("AR-176 should report unknown property")
+  void shouldReportUnknownProperty(Page page) {
+    page.setContent("<a href=\"https://example.com\">Link</a>");
+    AssertionFailedError error = assertThrows(AssertionFailedError.class, () -> assertThat(page).matchesAriaSnapshot("\n" +
+      "    - link \"Link\":\n" +
+      "      - /ulr: https://example.com\n" +
+      "  "));
+    assertTrue(stripAnsi(error.getMessage()).contains("Error: Unknown property \"/ulr\", expected \"/url\", \"/placeholder\" or \"/children\""));
   }
 }

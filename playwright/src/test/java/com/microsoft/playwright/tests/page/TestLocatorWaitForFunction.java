@@ -35,6 +35,8 @@ public class TestLocatorWaitForFunction {
     page.setContent("<button id=toggle>Menu</button>");
     page.evaluate("() => window.builtins.setTimeout(() => document.querySelector('#toggle').setAttribute('aria-expanded', 'true'), 1000)");
     page.locator("#toggle").waitForFunction("element => element.hasAttribute('aria-expanded')");
+    page.locator("#toggle[aria-expanded]").waitFor(new com.microsoft.playwright.Locator.WaitForOptions().setTimeout(Double.POSITIVE_INFINITY));
+    page.locator("#toggle[aria-expanded]").waitFor(new com.microsoft.playwright.Locator.WaitForOptions().setTimeout(2147483648.0));
   }
 
   @PlaywrightTest

@@ -175,7 +175,7 @@ public class TracingImpl extends ChannelOwner implements Tracing {
         o.urlFilter,
         o.content != null ? o.content : defaultContent,
         o.mode != null ? o.mode : HarMode.FULL,
-        o.resourcesDir);
+        o.resourcesDir, null);
       return new DisposableStub(() -> stopHar());
     }, null, false);
   }
@@ -193,7 +193,7 @@ public class TracingImpl extends ChannelOwner implements Tracing {
   }
 
   // java: the options object of upstream is positional, url is a String glob or a Pattern.
-  String recordIntoHAR(Path har, PageImpl page, Object url, HarContentPolicy updateContent, HarMode updateMode, Path resourcesDir) {
+  String recordIntoHAR(Path har, PageImpl page, Object url, HarContentPolicy updateContent, HarMode updateMode, Path resourcesDir, Boolean recordOnRoute) {
     har = har.toAbsolutePath().normalize();
     resourcesDir = resourcesDir != null ? resourcesDir.toAbsolutePath().normalize() : null;
     boolean isZip = isZip(har);
@@ -207,6 +207,7 @@ public class TracingImpl extends ChannelOwner implements Tracing {
     params.options.mode = (updateMode != null ? updateMode : HarMode.MINIMAL).name().toLowerCase();
     params.options.harPath = isZip ? null : har.toString();
     params.options.resourcesDir = resourcesDir == null ? null : resourcesDir.toString();
+    params.options.recordOnRoute = recordOnRoute;
     String harId = channel.harStart(params, NO_TIMEOUT).harId;
     harRecorders.put(harId, new HarRecorder(har, resourcesDir));
     return harId;

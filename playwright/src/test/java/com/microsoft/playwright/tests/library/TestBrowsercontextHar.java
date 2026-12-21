@@ -51,6 +51,7 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.StreamSupport;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 import static com.microsoft.playwright.fixtures.Utils.asset;
@@ -649,6 +650,150 @@ public class TestBrowsercontextHar {
     page2.navigate(server.PREFIX + "/one-style.html");
     assertTrue(page2.content().contains("hello, world!"));
     assertThat(page2.locator("body")).hasCSS("background-color", "rgb(255, 192, 203)");
+  }
+
+  @PlaywrightTest
+  @DisplayName("HA-118 should only update har for requests reaching the page route")
+  void shouldOnlyUpdateHarForRequestsReachingThePageRoute(ContextFactory contextFactory, TestServer server, TestInfo testInfo) throws IOException {
+    Path harPath = testInfo.outputPath("test.har");
+    BrowserContext context = contextFactory.newContext();
+    Page page = context.newPage();
+    page.navigate(server.EMPTY_PAGE);
+    page.routeFromHAR(harPath, new Page.RouteFromHAROptions().setUrl("**/api/**").setUpdate(true)
+      .setUpdateContent(com.microsoft.playwright.options.RouteFromHarUpdateContentPolicy.EMBED));
+    server.setRoute("/api/recorded", (req, res) -> res.end("recorded"));
+    page.route("**/api/**", route -> {
+      if (route.request().url().endsWith("/mocked")) {
+        route.fulfill(new Route.FulfillOptions().setBody("mocked"));
+        return;
+      }
+      route.fallback();
+    });
+    assertEquals("mocked", page.evaluate("() => fetch('/api/mocked').then(r => r.text())"));
+    assertEquals("recorded", page.evaluate("() => fetch('/api/recorded').then(r => r.text())"));
+    context.close();
+    JsonObject log = JsonParser.parseString(new String(Files.readAllBytes(harPath), StandardCharsets.UTF_8)).getAsJsonObject().getAsJsonObject("log");
+    assertEquals(Collections.singletonList(server.PREFIX + "/api/recorded"),
+      StreamSupport.stream(log.getAsJsonArray("entries").spliterator(), false)
+        .map(entry -> entry.getAsJsonObject().getAsJsonObject("request").get("url").getAsString()).collect(Collectors.toList()));
+  }
+
+  @PlaywrightTest
+  @DisplayName("HA-119 should update and replay a mock after the har route")
+  void shouldUpdateAndReplayAMockAfterTheHarRoute(ContextFactory contextFactory, TestServer server, TestInfo testInfo) throws IOException {
+    Path harPath = testInfo.outputPath("test.har");
+    BrowserContext context1 = contextFactory.newContext();
+    Page page1 = context1.newPage();
+    page1.route("**/api/mocked", route -> route.fulfill(new Route.FulfillOptions().setBody("mocked").setContentType("text/plain")));
+    page1.routeFromHAR(harPath, new Page.RouteFromHAROptions().setUrl("**/api/**").setUpdate(true)
+      .setUpdateContent(com.microsoft.playwright.options.RouteFromHarUpdateContentPolicy.EMBED));
+    page1.navigate(server.EMPTY_PAGE);
+    assertEquals("mocked", page1.evaluate("() => fetch('/api/mocked').then(r => r.text())"));
+    context1.close();
+    JsonObject log = JsonParser.parseString(new String(Files.readAllBytes(harPath), StandardCharsets.UTF_8)).getAsJsonObject().getAsJsonObject("log");
+    assertEquals(Collections.singletonList("mocked"),
+      StreamSupport.stream(log.getAsJsonArray("entries").spliterator(), false)
+        .map(entry -> entry.getAsJsonObject().getAsJsonObject("response").getAsJsonObject("content").get("text").getAsString()).collect(Collectors.toList()));
+
+    BrowserContext context2 = contextFactory.newContext();
+    Page page2 = context2.newPage();
+    page2.routeFromHAR(harPath, new Page.RouteFromHAROptions().setUrl("**/api/**"));
+    page2.navigate(server.EMPTY_PAGE);
+    assertEquals("mocked", page2.evaluate("() => fetch('/api/mocked').then(r => r.text())"));
+  }
+
+  @PlaywrightTest
+  @DisplayName("HA-120 should update and replay har with fallback URL and header overrides")
+  void shouldUpdateAndReplayHarWithFallbackURLAndHeaderOverrides(ContextFactory contextFactory, TestServer server, TestInfo testInfo) {
+    server.setRoute("/api/echo", (req, res) -> res.end(req.headers.get("x-value")));
+    Path harPath = testInfo.outputPath("test.har");
+    for (boolean update : Arrays.asList(true, false)) {
+      BrowserContext context = contextFactory.newContext();
+      Page page = context.newPage();
+      page.routeFromHAR(harPath, new Page.RouteFromHAROptions().setUrl("**/api/**").setUpdate(update)
+        .setUpdateContent(com.microsoft.playwright.options.RouteFromHarUpdateContentPolicy.EMBED));
+      page.route("**/original/*", route -> {
+        Map<String, String> headers = new java.util.LinkedHashMap<>(route.request().headers());
+        String[] parts = route.request().url().split("/");
+        headers.put("x-value", parts[parts.length - 1]);
+        route.fallback(new Route.FallbackOptions().setUrl(server.PREFIX + "/api/echo").setHeaders(headers));
+      });
+      page.navigate(server.EMPTY_PAGE);
+      assertEquals("first", page.evaluate("() => fetch('/original/first').then(r => r.text())"));
+      assertEquals("second", page.evaluate("() => fetch('/original/second').then(r => r.text())"));
+      context.close();
+      server.setRoute("/api/echo", (req, res) -> res.end("not from HAR"));
+    }
+  }
+
+  @PlaywrightTest
+  @DisplayName("HA-121 should update and replay har redirect chains")
+  void shouldUpdateAndReplayHarRedirectChains(ContextFactory contextFactory, TestServer server, TestInfo testInfo) throws IOException {
+    server.setRedirect("/api/redirect", "/api/target");
+    server.setRoute("/api/target", (req, res) -> res.end("redirected"));
+    Path harPath = testInfo.outputPath("test.har");
+    BrowserContext context1 = contextFactory.newContext();
+    Page page1 = context1.newPage();
+    page1.routeFromHAR(harPath, new Page.RouteFromHAROptions().setUrl("**/api/**").setUpdate(true)
+      .setUpdateContent(com.microsoft.playwright.options.RouteFromHarUpdateContentPolicy.EMBED));
+    page1.navigate(server.EMPTY_PAGE);
+    assertEquals("redirected", page1.evaluate("() => fetch('/api/redirect').then(r => r.text())"));
+    context1.close();
+    JsonObject log = JsonParser.parseString(new String(Files.readAllBytes(harPath), StandardCharsets.UTF_8)).getAsJsonObject().getAsJsonObject("log");
+    assertEquals(Arrays.asList(server.PREFIX + "/api/redirect", server.PREFIX + "/api/target"),
+      StreamSupport.stream(log.getAsJsonArray("entries").spliterator(), false)
+        .map(entry -> entry.getAsJsonObject().getAsJsonObject("request").get("url").getAsString()).collect(Collectors.toList()));
+    server.reset();
+    BrowserContext context2 = contextFactory.newContext();
+    Page page2 = context2.newPage();
+    page2.routeFromHAR(harPath, new Page.RouteFromHAROptions().setUrl("**/api/**"));
+    page2.navigate(server.EMPTY_PAGE);
+    assertEquals("redirected", page2.evaluate("() => fetch('/api/redirect').then(r => r.text())"));
+  }
+
+  @PlaywrightTest
+  @DisplayName("HA-122 should only update context har for requests falling back from page routes")
+  void shouldOnlyUpdateContextHarForRequestsFallingBackFromPageRoutes(ContextFactory contextFactory, TestServer server, TestInfo testInfo) throws IOException {
+    Path harPath = testInfo.outputPath("test.har");
+    BrowserContext context = contextFactory.newContext();
+    context.routeFromHAR(harPath, new BrowserContext.RouteFromHAROptions().setUrl("**/api/**").setUpdate(true)
+      .setUpdateContent(com.microsoft.playwright.options.RouteFromHarUpdateContentPolicy.EMBED));
+    Page page = context.newPage();
+    page.route("**/api/mocked", route -> route.fulfill(new Route.FulfillOptions().setBody("mocked")));
+    server.setRoute("/api/recorded", (req, res) -> res.end("recorded"));
+    page.navigate(server.EMPTY_PAGE);
+    assertEquals("mocked", page.evaluate("() => fetch('/api/mocked').then(r => r.text())"));
+    assertEquals("recorded", page.evaluate("() => fetch('/api/recorded').then(r => r.text())"));
+    context.close();
+    JsonObject log = JsonParser.parseString(new String(Files.readAllBytes(harPath), StandardCharsets.UTF_8)).getAsJsonObject().getAsJsonObject("log");
+    assertEquals(Collections.singletonList(server.PREFIX + "/api/recorded"),
+      StreamSupport.stream(log.getAsJsonArray("entries").spliterator(), false)
+        .map(entry -> entry.getAsJsonObject().getAsJsonObject("request").get("url").getAsString()).collect(Collectors.toList()));
+  }
+
+  @PlaywrightTest
+  @DisplayName("HA-123 should not attach request bodies for requests bypassing the har route")
+  void shouldNotAttachRequestBodiesForRequestsBypassingTheHarRoute(ContextFactory contextFactory, TestServer server, TestInfo testInfo) throws IOException {
+    Path harPath = testInfo.outputPath("har", "test.har");
+    BrowserContext context = contextFactory.newContext();
+    Page page = context.newPage();
+    page.navigate(server.EMPTY_PAGE);
+    page.routeFromHAR(harPath, new Page.RouteFromHAROptions().setUrl("**/api/**").setUpdate(true)
+      .setUpdateContent(com.microsoft.playwright.options.RouteFromHarUpdateContentPolicy.ATTACH));
+    page.route("**/api/mocked", route -> route.fulfill(new Route.FulfillOptions().setBody("mocked")));
+    server.setRoute("/api/recorded", (req, res) -> res.end("recorded"));
+    page.evaluate("() => fetch('/api/mocked', { method: 'POST', body: 'unrecorded body' }).then(r => r.text())");
+    page.evaluate("() => fetch('/api/recorded', { method: 'POST', body: 'recorded body' }).then(r => r.text())");
+    context.close();
+    JsonObject log = JsonParser.parseString(new String(Files.readAllBytes(harPath), StandardCharsets.UTF_8)).getAsJsonObject().getAsJsonObject("log");
+    assertEquals(1, log.getAsJsonArray("entries").size());
+    JsonObject entry = log.getAsJsonArray("entries").get(0).getAsJsonObject();
+    List<String> expected = Arrays.asList("test.har", entry.getAsJsonObject("request").getAsJsonObject("postData").get("_file").getAsString(),
+      entry.getAsJsonObject("response").getAsJsonObject("content").get("_file").getAsString());
+    Collections.sort(expected);
+    try (Stream<Path> files = Files.list(harPath.getParent())) {
+      assertEquals(expected, files.map(path -> path.getFileName().toString()).sorted().collect(Collectors.toList()));
+    }
   }
 
   @PlaywrightTest

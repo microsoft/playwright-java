@@ -122,7 +122,7 @@ class Waiter {
   // java: the AbortSignal branch is not ported, there is no AbortSignal.
   void rejectOnTimeout(Double timeout, String timeoutMessage) {
     if (timeout != null && timeout != 0) {
-      rejectOn(new WaitableTimeout<Object>(timeout) {
+      rejectOn(new WaitableTimeout<Object>(Math.min(timeout, Integer.MAX_VALUE)) {
         @Override
         public Object get() {
           throw new TimeoutError(timeoutMessage);

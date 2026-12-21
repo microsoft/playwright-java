@@ -540,11 +540,11 @@ public class TestBrowsertypeConnect {
       playwright.request().newContext().get(server.EMPTY_PAGE);
       String userAgent = userAgentRequest.get().headers.get("user-agent");
 
+      server.onceWebSocketConnection(ws -> ws.close());
       CompletableFuture<TestServer.Request> requestPromise = server.waitForWebSocketConnectionRequest();
       try {
         connect.connect("ws://localhost:" + server.PORT + "/ws", new BrowserType.ConnectOptions()
-          .setHeaders(headers("foo", "bar"))
-          .setTimeout(100));
+          .setHeaders(headers("foo", "bar")));
       } catch (PlaywrightException e) {
       }
       TestServer.Request request = requestPromise.get();

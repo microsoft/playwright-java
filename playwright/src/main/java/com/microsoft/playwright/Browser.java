@@ -1621,6 +1621,12 @@ public interface Browser extends AutoCloseable {
    */
   void unbind();
   /**
+   * Returns the browser's default user agent. This value is not affected by user agent overrides in browser contexts.
+   *
+   * @since v1.67
+   */
+  String userAgent();
+  /**
    * Returns the browser version.
    *
    * @since v1.8

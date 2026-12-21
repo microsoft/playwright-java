@@ -36,7 +36,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `BC` | BrowserContext | `library/{browsercontext-basic, browsercontext-events, browsercontext-pages, browsercontext-page-event, browsercontext-reuse}` |
 | `BP` | Browsers path | `library/browsers-path` |
 | `BR` | Browser | `library/{browser, browser-server}` |
-| `BT` | BrowserType | `library/{browsertype-basic, browsertype-launch, launcher, browsertype-launch-server, browsertype-connect, browsertype-launch-selenium}` |
+| `BT` | BrowserType | `library/{browsertype-basic, browsertype-launch, launcher, browsertype-launch-server, browsertype-connect, browsertype-launch-selenium}`<br>`library/webkit/launcher` |
 | `BU` | Before unload | `library/beforeunload` |
 | `CA` | Capabilities | `library/{capabilities, modernizr}` |
 | `CC` | Client certificates | `library/client-certificates` |
@@ -94,7 +94,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `MC` | Multiple clients | `library/multiclient` |
 | `MO` | Mouse | `page/{page-mouse, wheel}` |
 | `NA` | Navigation | `page/{page-goto, page-navigation, page-history, page-event-load}`<br>`library/browsercontext-base-url` |
-| `NE` | Network | `page/{page-network-request, page-network-response, page-network-sizes, page-network-idle, page-event-network, page-event-request, network-post-data, page-set-extra-http-headers}`<br>`library/{browsercontext-set-extra-http-headers, browsercontext-network-event, network-timeout, resource-timing, ignorehttpserrors}` |
+| `NE` | Network | `page/{page-network-request, page-network-response, page-network-sizes, page-network-idle, page-event-network, page-event-request, network-post-data, page-set-extra-http-headers}`<br>`library/{browsercontext-set-extra-http-headers, browsercontext-network-event, network-timeout, resource-timing, ignorehttpserrors}`<br>`library/unit/helper` |
 | `OO` | OOPIF | `library/chromium/oopif` |
 | `PA` | Page | `page/{page-basic, page-set-content, page-transition}`<br>`library/page-close` |
 | `PC` | Playwright client | `library/playwright-client` |
@@ -144,7 +144,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `AR-001` | `page/page-aria-snapshot.spec.ts` | should snapshot |
 | `AR-002` | `page/page-aria-snapshot.spec.ts` | should snapshot list |
 | `AR-003` | `page/page-aria-snapshot.spec.ts` | should snapshot list with accessible name |
-| `AR-004` | `page/page-aria-snapshot.spec.ts` | should quote names that look like regexes |
+| `AR-004` | `page/page-aria-snapshot.spec.ts` | should quote names and properties that look like regexes |
 | `AR-005` | `page/page-aria-snapshot.spec.ts` | should snapshot complex |
 | `AR-006` | `page/page-aria-snapshot.spec.ts` | should allow text nodes |
 | `AR-007` | `page/page-aria-snapshot.spec.ts` | should snapshot details visibility |
@@ -311,6 +311,12 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `AR-172` | `library/role-utils.spec.ts` | option and optgroup should use label attribute |
 | `AR-173` | `page/page-aria-snapshot.spec.ts` | should snapshot option and optgroup with label attribute |
 | `AR-174` | `page/page-aria-snapshot-ai.spec.ts` | should shorten links without changing their targets in ai mode |
+| `AR-175` | `page/to-match-aria-snapshot.spec.ts` | should match placeholder |
+| `AR-176` | `page/to-match-aria-snapshot.spec.ts` | should report unknown property |
+| `AR-177` | `library/role-utils.spec.ts` | should fall back to aria-label when aria-labelledby gives only whitespace |
+| `AR-178` | `page/to-match-aria-snapshot.spec.ts` | active attribute |
+| `AR-179` | `page/to-match-aria-snapshot.spec.ts` | should distinguish empty and omitted accessible names |
+| `AR-180` | `page/page-aria-snapshot-json.spec.ts` | should snapshot boxes when the frame has no bounding box |
 
 ### AT — Add script and style tags
 
@@ -365,6 +371,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `AU-022` | `library/browsercontext-webauthn.spec.ts` | should reject invalid signCount |
 | `AU-023` | `library/browsercontext-webauthn.spec.ts` | should preserve signCount via the storageState option |
 | `AU-024` | `library/browsercontext-webauthn.spec.ts` | should serialize credentials with toJSON |
+| `AU-025` | `library/browsercontext-credentials.spec.ts` | should work with matching origin on the default https port |
 
 ### AW — Auto-waiting
 
@@ -616,6 +623,9 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `BT-106` | `library/browsertype-launch-server.spec.ts` | launch server › launch-server should exit with an error when startup fails |
 | `BT-107` | `library/browsertype-launch-server.spec.ts` | launch server › should accept only the Host headers from allowedHosts |
 | `BT-108` | `library/browsertype-connect.spec.ts` | run-server should accept only the Host headers from --allowed-hosts |
+| `BT-109` | `library/webkit/launcher.spec.ts` | should {include, skip} links when tabbing on the initial page of a persistent context *(2 copies)* |
+| `BT-110` | `library/webkit/launcher.spec.ts` | should tab through buttons and links when the browser opts in |
+| `BT-111` | `library/browsertype-connect.spec.ts` | should only listen for exposed network connections on loopback |
 
 ### BU — Before unload
 
@@ -716,6 +726,9 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `CC-041` | `library/client-certificates.spec.ts` | browser › persistentContext › should pass with matching certificates |
 | `CC-042` | `library/client-certificates.spec.ts` | browser › should reject self-signed cert of non-matching origin by default |
 | `CC-043` | `library/client-certificates.spec.ts` | browser › should reject request to server with self-signed cert by default |
+| `CC-044` | `library/client-certificates.spec.ts` | browser › should propagate a connection reset during an HTTP/2 session |
+| `CC-045` | `library/client-certificates.spec.ts` | browser › should propagate a connection reset before the HTTP/2 server responds |
+| `CC-046` | `library/client-certificates.spec.ts` | browser › should fail the response after a TLS failure in an established connection |
 
 ### CD — CDP
 
@@ -1521,6 +1534,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `CR-046` | `library/chromium/disable-web-security.spec.ts` | test init script w/ --disable-web-security |
 | `CR-047` | `library/chromium/chromium.spec.ts` | should open a page in the background |
 | `CR-048` | `library/chromium/chromium.spec.ts` | should emit console messages from service worker with a page listener only |
+| `CR-049` | `library/chromium/extensions.spec.ts` | MV3 › should inspect WebSockets in extension service workers |
 
 ### CS — CSP
 
@@ -1892,6 +1906,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `EF-027` | `library/browsercontext-expose-function.spec.ts` | should work with CSP |
 | `EF-028` | `library/browsercontext-expose-function.spec.ts` | should call binding from pagehide handler when navigating away |
 | `EF-029` | `page/page-expose-function.spec.ts` | should not crash when the page closes during exposeBinding |
+| `EF-030` | `page/page-expose-function.spec.ts` | should transfer typed arrays |
 
 ### EH — ElementHandle
 
@@ -2081,6 +2096,9 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `ER-020` | `library/page-event-crash.spec.ts` | should be able to close page after crash |
 | `ER-021` | `library/page-event-crash.spec.ts` | should reject in-flight worker.evaluate when page crashes |
 | `ER-022` | `page/page-event-pageerror.spec.ts` | should not fire for a caught fetch rejected by a pending navigation |
+| `ER-023` | `library/page-event-crash.spec.ts` | should report navigation after a crash |
+| `ER-024` | `library/page-event-crash.spec.ts` | should remove child frames after a crash |
+| `ER-025` | `page/page-event-pageerror.spec.ts` | should capture ten frames for cross-origin errors |
 
 ### ES — Eval on selector
 
@@ -2264,6 +2282,17 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `EV-136` | `page/page-evaluate-no-stall.spec.ts` | should throw while pending navigation |
 | `EV-137` | `page/page-evaluate-no-stall.spec.ts` | should throw when no main execution context |
 | `EV-138` | `page/page-evaluate.spec.ts` | should pass a deeply nested argument |
+| `EV-139` | `page/page-evaluate.spec.ts` | should transfer Float16Array |
+| `EV-140` | `page/page-evaluate.spec.ts` | should transfer a part of a typed array |
+| `EV-141` | `page/page-evaluate.spec.ts` | should transfer an empty typed array |
+| `EV-142` | `page/page-evaluate.spec.ts` | should return a typed array with its own buffer |
+| `EV-143` | `page/page-evaluate.spec.ts` | should transfer a large typed array |
+| `EV-144` | `page/page-evaluate.spec.ts` | should transfer a typed array of a subclass |
+| `EV-145` | `page/page-evaluate.spec.ts` | should return a typed array from another frame |
+| `EV-146` | `page/page-evaluate.spec.ts` | should return a typed array with redefined properties |
+| `EV-147` | `page/page-evaluate.spec.ts` | should return a typed array over a shared buffer |
+| `EV-148` | `page/page-evaluate.spec.ts` | should transfer typed arrays in a browser without base64 methods |
+| `EV-149` | `page/page-evaluate-handle.spec.ts` | should reject when the page closes before a handle is dispatched |
 
 ### EX — Expect
 
@@ -2598,6 +2627,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `EX-327` | `page/matchers.misc.spec.ts` | should outlive frame navigation |
 | `EX-328` | `page/matchers.misc.spec.ts` | should print no-locator-resolved error when locator matcher did not resolve to any element |
 | `EX-329` | `page/expect-to-have-text.spec.ts` | not.toHaveText › should preserve received text when negated normalized matches fail |
+| `EX-330` | `page/expect-misc.spec.ts` | toHaveURL › resolve predicate while the load event is pending |
 
 ### FA — Favicon
 
@@ -2832,6 +2862,8 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `FE-188` | `library/browsercontext-fetch-happy-eyeballs.spec.ts` | should work with ip6 and port as the host |
 | `FE-189` | `library/global-fetch-cookie.spec.ts` | should read two-digit expires years 0-69 as 2000-2069 |
 | `FE-190` | `library/browsercontext-fetch.spec.ts` | should read expires date without a time zone as UTC |
+| `FE-191` | `library/global-fetch-cookie.spec.ts` | should send cookies with longer paths first |
+| `FE-192` | `library/browsercontext-fetch.spec.ts` | should send browser context cookies with longer paths first |
 
 ### FF — Firefox
 
@@ -3189,6 +3221,13 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `HA-114` | `library/browsercontext-har.spec.ts` | should reject a malformed har.zip |
 | `HA-115` | `library/har.spec.ts` | tracing.startHar › should wait for response bodies added while flushing |
 | `HA-116` | `library/har.spec.ts` | should read two-digit Expires year in set-cookies |
+| `HA-117` | `library/har.spec.ts` | should calculate HTTPS time |
+| `HA-118` | `library/browsercontext-har.spec.ts` | should only update har for requests reaching the page route |
+| `HA-119` | `library/browsercontext-har.spec.ts` | should update and replay a mock after the har route |
+| `HA-120` | `library/browsercontext-har.spec.ts` | should update and replay har with fallback URL and header overrides |
+| `HA-121` | `library/browsercontext-har.spec.ts` | should update and replay har redirect chains |
+| `HA-122` | `library/browsercontext-har.spec.ts` | should only update context har for requests falling back from page routes |
+| `HA-123` | `library/browsercontext-har.spec.ts` | should not attach request bodies for requests bypassing the har route |
 
 ### HE — Headful
 
@@ -3494,6 +3533,9 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `LC-012` | `library/browsercontext-locale.spec.ts` | should send user Accept-Language header |
 | `LC-013` | `library/browsercontext-locale.spec.ts` | should send Accept-Language header on WebSocket handshake |
 | `LC-014` | `library/browsercontext-locale.spec.ts` | should send Accept-Language header on WebSocket handshake from a worker |
+| `LC-015` | `library/browsercontext-locale.spec.ts` | should send the same Accept-Language header as the stock browser for {en-US, en-GB, de-CH, fr-CA, pt-BR, ru-RU, ja-JP, zh-CN, zh-Hans-CN, ar-EG} *(10 copies)* |
+| `LC-016` | `library/browsercontext-locale.spec.ts` | should have the same navigator.language as the stock browser for {en-US, en-GB, de-CH, fr-CA, pt-BR, ru-RU, ja-JP, zh-CN, zh-Hans-CN, ar-EG} *(10 copies)* |
+| `LC-017` | `library/browsercontext-locale.spec.ts` | should have the same default Intl locale as the stock browser for {en-US, en-GB, de-CH, fr-CA, pt-BR, ru-RU, ja-JP, zh-CN, zh-Hans-CN, ar-EG} *(10 copies)* |
 
 ### LE — Leaks
 
@@ -3514,6 +3556,8 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `LE-013` | `library/heap.spec.ts` | should collect frames |
 | `LE-014` | `library/heap.spec.ts` | cycle handles |
 | `LE-015` | `library/heap.spec.ts` | should not leak pages with web sockets while tracing |
+| `LE-016` | `page/page-leaks.spec.ts` | setInputFiles should not leak |
+| `LE-017` | `page/page-leaks.spec.ts` | setInputFiles with directory should not leak |
 
 ### LG — Logger
 
@@ -3798,6 +3842,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `MO-021` | `page/wheel.spec.ts` | should set the modifiers |
 | `MO-022` | `page/wheel.spec.ts` | should scroll horizontally |
 | `MO-023` | `page/wheel.spec.ts` | should work when the event is canceled |
+| `MO-024` | `page/wheel.spec.ts` | should scroll the element that was just added under the mouse |
 
 ### NA — Navigation
 
@@ -4055,6 +4100,10 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `NE-144` | `library/browsercontext-network-event.spec.ts` | should not wait for navigation after background cache revalidation |
 | `NE-145` | `page/page-network-response.spec.ts` | should return source for a module script loaded from cache |
 | `NE-146` | `page/page-network-request.spec.ts` | should report cookie header when a route that does not match is registered |
+| `NE-147` | `page/page-event-network.spec.ts` | should close WebSocket when the page navigates |
+| `NE-148` | `library/unit/helper.spec.ts` | should truncate large resource timings without integer overflow |
+| `NE-149` | `page/page-network-response.spec.ts` | should finish when the page aborts a streaming response |
+| `NE-150` | `page/page-network-response.spec.ts` | should not split set-cookie headers at a comma inside the value |
 
 ### OO — OOPIF
 
@@ -4229,6 +4278,11 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `PO-028` | `library/popup.spec.ts` | should not throw when click closes popup |
 | `PO-029` | `library/popup.spec.ts` | should load subresources of an about:blank popup when the opener has routes |
 | `PO-030` | `page/page-event-popup.spec.ts` | should finish loading after opening a popup while a cross-site iframe is loading |
+| `PO-031` | `library/popup.spec.ts` | should not throw when keyup closes popup |
+| `PO-032` | `library/popup.spec.ts` | should not throw when {Enter, Space} clicks a button that closes popup *(2 copies)* |
+| `PO-033` | `library/popup.spec.ts` | should throw when the first click of dblclick closes popup |
+| `PO-034` | `library/popup.spec.ts` | should not throw when keydown closes popup |
+| `PO-035` | `library/popup.spec.ts` | should throw when typing the first character closes popup |
 
 ### PR — Proxy
 
@@ -4590,6 +4644,9 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `RO-204` | `page/page-route.spec.ts` | should not abort the request when the handler fails after it fulfilled the route |
 | `RO-205` | `page/page-route.spec.ts` | should run the next handler when the handler fails after fallback |
 | `RO-206` | `library/browsercontext-route.spec.ts` | should emit error on the context when the context handler fails |
+| `RO-207` | `library/unroute-behavior.spec.ts` | context.unrouteAll should not wait for a handler that caught a failed route call |
+| `RO-208` | `library/unroute-behavior.spec.ts` | page.unrouteAll should wait for a handler that completes the request after a failed route call |
+| `RO-209` | `library/unroute-behavior.spec.ts` | page.unrouteAll should wait for the abort of a request whose handler failed |
 
 ### SC — Screencast
 
@@ -5049,6 +5106,8 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `SS-096` | `page/page-screenshot.spec.ts` | page screenshot › should not wait for unused font face with failed local() source |
 | `SS-097` | `page/page-screenshot.spec.ts` | page screenshot › should take fullPage screenshots of SVG documents |
 | `SS-098` | `page/page-screenshot.spec.ts` | page screenshot animations › should preserve scroll animation progress during screenshots |
+| `SS-099` | `library/screenshot.spec.ts` | page screenshot › should preserve screenshot dimensions with a zoomed mobile viewport |
+| `SS-100` | `page/page-screenshot.spec.ts` | page screenshot › should round down a fractional clip size |
 
 ### ST — Storage
 
@@ -5087,6 +5146,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `ST-031` | `page/page-localstorage.spec.ts` | storage methods are scoped to the current origin |
 | `ST-032` | `page/page-cache-storage.spec.ts` | CacheStorage entry should survive page.reload() |
 | `ST-033` | `library/browsercontext-storage-state.spec.ts` | should read IndexedDB values in the encoding of older versions |
+| `ST-034` | `library/browsercontext-storage-state.spec.ts` | should round-trip typed arrays in IndexedDB |
 
 ### TA — Tap
 
@@ -5108,6 +5168,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | ID | File | Title |
 |---|---|---|
 | `TO-001` | `library/unit/timeout-runner.spec.ts` | raceAgainstDeadline should not emit TimeoutNegativeWarning for a passed deadline |
+| `TO-002` | `library/unit/timeout-runner.spec.ts` | should cap the deadline at the Node.js timer limit |
 
 ### TR — Tracing
 
@@ -5306,6 +5367,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `TV-137` | `library/snapshot-renderer.spec.ts` | snapshot renderer neutralizes declarative shadow roots |
 | `TV-138` | `library/snapshot-renderer.spec.ts` | snapshot renderer neutralizes link resource hints |
 | `TV-139` | `library/trace-viewer.spec.ts` | should not render link resource hints |
+| `TV-140` | `library/trace-viewer.spec.ts` | should show CORS failure reasons |
 
 ### TZ — Timezone
 
@@ -5329,6 +5391,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `UA-005` | `library/browsercontext-user-agent.spec.ts` | custom user agent for download |
 | `UA-006` | `library/browsercontext-user-agent.spec.ts` | should work for navigator.userAgentData and sec-ch-ua headers |
 | `UA-007` | `library/browsercontext-user-agent.spec.ts` | should preserve custom user agent in route.fetch |
+| `UA-008` | `library/browsercontext-user-agent.spec.ts` | should change user agent for existing and new pages |
 
 ### VI — Video
 
@@ -5528,6 +5591,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `WA-134` | `page/page-wait-for-response.spec.ts` | should work with async predicate |
 | `WA-135` | `page/page-wait-for-response.spec.ts` | sync predicate should be only called once |
 | `WA-136` | `page/page-wait-for-response.spec.ts` | should work with no timeout |
+| `WA-137` | `page/page-wait-for-function.spec.ts` | should not overflow a long waitForTimeout |
 
 ### WM — WebMCP
 
@@ -5631,3 +5695,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `WS-039` | `library/route-web-socket.spec.ts` | should expose protocols to the route handler |
 | `WS-040` | `library/route-web-socket.spec.ts` | should expose protocols on server-side route |
 | `WS-041` | `library/web-socket.spec.ts` | should navigate while an iframe opens WebSockets |
+| `WS-042` | `library/web-socket.spec.ts` | {dedicated, service} worker WebSockets › should inspect text and binary frames and closure *(2 copies)* |
+| `WS-043` | `library/web-socket.spec.ts` | {dedicated, service} worker WebSockets › should inspect connection errors *(2 copies)* |
+| `WS-044` | `library/web-socket.spec.ts` | {dedicated, service} worker WebSockets › should wait for frames and reject waits when the owner closes *(2 copies)* |
+| `WS-045` | `library/web-socket.spec.ts` | should close dedicated worker WebSocket on {terminate, navigation} *(2 copies)* |

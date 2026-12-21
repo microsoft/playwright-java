@@ -41,6 +41,7 @@ import static com.microsoft.playwright.fixtures.Utils.verifyViewport;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 /** Port of tests/library/screenshot.spec.ts. */
@@ -93,13 +94,35 @@ public class TestScreenshot {
     }
 
     @PlaywrightTest
+    @DisplayName("SS-099 should preserve screenshot dimensions with a zoomed mobile viewport")
+    @DisabledOnBrowser(BrowserName.FIREFOX)
+    void shouldPreserveScreenshotDimensionsWithAZoomedMobileViewport(ContextFactory contextFactory, BrowserName browserName) {
+      BrowserContext context = contextFactory.newContext(new Browser.NewContextOptions().setViewportSize(390, 844).setIsMobile(true));
+      Page page = context.newPage();
+      page.setContent("<meta name=\"viewport\" content=\"width=device-width\"><style>body { margin: 0 }</style><div style=\"width: 402px; height: 2000px\"></div>");
+      if (browserName == BrowserName.CHROMIUM) {
+        page.waitForFunction("() => window.visualViewport.scale < 1");
+      }
+      ImageComparator.Image decoded = ImageComparator.decode(page.screenshot());
+      assertEquals(page.viewportSize().width, decoded.width);
+      assertEquals(page.viewportSize().height, decoded.height);
+    }
+
+    @PlaywrightTest
     @DisplayName("SS-070 should work with a mobile viewport and clip")
     @DisabledOnBrowser(BrowserName.FIREFOX)
     void shouldWorkWithAMobileViewportAndClip(Browser browser, TestServer server, BrowserName browserName, TestInfo testInfo) {
       BrowserContext context = browser.newContext(new Browser.NewContextOptions().setViewportSize(320, 480).setIsMobile(true));
       Page page = context.newPage();
       page.navigate(server.PREFIX + "/overflow.html");
+      ImageComparator.Image fullScreenshot = ImageComparator.decode(page.screenshot());
       byte[] screenshot = page.screenshot(new Page.ScreenshotOptions().setClip(10, 10, 100, 150));
+      // Java: PNG.bitblt copies the RGBA rows into a new image.
+      byte[] cropped = new byte[100 * 150 * 4];
+      for (int y = 0; y < 150; y++) {
+        System.arraycopy(fullScreenshot.data, ((y + 10) * fullScreenshot.width + 10) * 4, cropped, y * 100 * 4, 100 * 4);
+      }
+      assertArrayEquals(cropped, ImageComparator.decode(screenshot).data);
       testInfo.expectToMatchSnapshot(screenshot, "screenshot-mobile-clip.png");
       context.close();
     }

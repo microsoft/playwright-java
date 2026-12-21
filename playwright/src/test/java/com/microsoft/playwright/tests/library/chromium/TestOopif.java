@@ -350,19 +350,24 @@ public class TestOopif {
       "  iframe.style.height = '520px';\n" +
       "  iframe.style.marginLeft = '42px';\n" +
       "  iframe.style.marginTop = '17px';\n" +
+      "  iframe.style.border = '5px solid';\n" +
+      "  iframe.style.padding = '7px';\n" +
       "}");
     page.frames().get(1).navigate(page.frames().get(1).url());
 
     assertOOPIFCount(browser, 1);
     ElementHandle handle1 = page.frames().get(1).querySelector(".box:nth-of-type(13)");
-    pollBoundingBox(() -> handle1.boundingBox(), 100 + 42, 50 + 17, 50, 50);
+    pollBoundingBox(() -> handle1.boundingBox(), 100 + 42 + 12, 50 + 17 + 12, 50, 50);
+    handle1.evaluate("element => window.addEventListener('click', event => element.textContent = `${event.clientX},${event.clientY}`)");
+    handle1.click();
+    assertEquals("125,75", handle1.textContent());
 
     page.frames().get(1).waitForNavigation(() -> {
       page.evaluate("goLocal()");
     });
     assertOOPIFCount(browser, 0);
     ElementHandle handle2 = page.frames().get(1).querySelector(".box:nth-of-type(13)");
-    pollBoundingBox(() -> handle2.boundingBox(), 100 + 42, 50 + 17, 50, 50);
+    pollBoundingBox(() -> handle2.boundingBox(), 100 + 42 + 12, 50 + 17 + 12, 50, 50);
   }
 
   @PlaywrightTest

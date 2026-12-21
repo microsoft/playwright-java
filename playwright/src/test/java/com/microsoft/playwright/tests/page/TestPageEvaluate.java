@@ -56,6 +56,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 /** Port of tests/page/page-evaluate.spec.ts. */
@@ -155,6 +156,72 @@ public class TestPageEvaluate {
   void shouldTransferArraysAsArraysNotObjects(Page page) {
     Object result = page.evaluate("a => Array.isArray(a)", asList(1, 2, 3));
     assertEquals(true, result);
+  }
+
+  @PlaywrightTest
+  @DisplayName("EV-139 should transfer Float16Array")
+  void shouldTransferFloat16Array(Page page) {
+    List<Double> values = asList(1.5, -2.25, 65504.0, Math.pow(2, -24), -0.0, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.NaN);
+    float[] result = (float[]) page.evaluate("values => new Float16Array(values)", values);
+    float[] expected = {1.5f, -2.25f, 65504f, (float) Math.pow(2, -24), -0.0f, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY, Float.NaN};
+    assertArrayEquals(expected, result);
+    assertEquals(asList("Float32Array", 1.5, -2.25, 65504, Math.pow(2, -24), -0.0, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.NaN),
+      page.evaluate("a => [a.constructor.name, ...a]", result));
+  }
+
+  @PlaywrightTest
+  @DisplayName("EV-140 should transfer a part of a typed array")
+  void shouldTransferAPartOfATypedArray(Page page) {
+    assertArrayEquals(new short[]{256, (short) 65535},
+      (short[]) page.evaluate("() => new Uint16Array([1, 256, 65535, 4]).subarray(1, 3)"));
+    assertEquals(asList(2.5, 3.5), page.evaluate("a => [...a]", new double[]{2.5, 3.5}));
+  }
+
+  @PlaywrightTest
+  @DisplayName("EV-141 should transfer an empty typed array")
+  void shouldTransferAnEmptyTypedArray(Page page) {
+    assertArrayEquals(new int[0], (int[]) page.evaluate("a => a", new int[0]));
+  }
+
+  @PlaywrightTest
+  @DisplayName("EV-142 should return a typed array with its own buffer")
+  void shouldReturnATypedArrayWithItsOwnBuffer(Page page) {
+    // Java: a byte[] owns exactly the bytes of the view; it has no byteOffset.
+    assertArrayEquals(new byte[]{2, 3, 4}, (byte[]) page.evaluate("() => new Uint8Array([1, 2, 3, 4, 5]).subarray(1, 4)"));
+  }
+
+  @PlaywrightTest
+  @DisplayName("EV-145 should return a typed array from another frame")
+  void shouldReturnATypedArrayFromAnotherFrame(Page page, TestServer server) {
+    page.navigate(server.EMPTY_PAGE);
+    assertArrayEquals(new double[]{1.5, 2.5}, (double[]) page.evaluate("() => {\n" +
+      "  const iframe = document.createElement('iframe');\n" +
+      "  document.body.appendChild(iframe);\n" +
+      "  return new iframe.contentWindow.Float64Array([1.5, 2.5]);\n" +
+      "}"));
+  }
+
+  @PlaywrightTest
+  @DisplayName("EV-146 should return a typed array with redefined properties")
+  void shouldReturnATypedArrayWithRedefinedProperties(Page page) {
+    assertArrayEquals(new short[]{1, -2, 3}, (short[]) page.evaluate("() => {\n" +
+      "  const array = new Int16Array([1, -2, 3]);\n" +
+      "  Object.defineProperty(array, 'constructor', { value: Uint8Array });\n" +
+      "  Object.defineProperty(array, 'buffer', { value: new ArrayBuffer(1) });\n" +
+      "  Object.defineProperty(array, 'byteLength', { value: 1 });\n" +
+      "  return array;\n" +
+      "}"));
+  }
+
+  @PlaywrightTest
+  @DisplayName("EV-147 should return a typed array over a shared buffer")
+  void shouldReturnATypedArrayOverASharedBuffer(Page page) {
+    assertArrayEquals(new byte[]{1, 2, 3}, (byte[]) page.evaluate("() => {\n" +
+      "  const memory = new WebAssembly.Memory({ initial: 1, maximum: 1, shared: true });\n" +
+      "  const array = new Uint8Array(memory.buffer, 16, 3);\n" +
+      "  array.set([1, 2, 3]);\n" +
+      "  return array;\n" +
+      "}"));
   }
 
   @PlaywrightTest

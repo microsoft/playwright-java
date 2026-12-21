@@ -35,18 +35,8 @@ class RouteHandler {
   final UrlMatcher url;
   final Consumer<Route> handler;
   private boolean ignoreException = false;
-  private final Set<HandlerInvocation> activeInvocations = new LinkedHashSet<>();
+  private final Set<WaitableResult<Void>> activeInvocations = new LinkedHashSet<>();
   // java: _savedZone is not ported, there are no zones.
-
-  // java: { complete: Promise<void>, route: Route }.
-  private static class HandlerInvocation {
-    final WaitableResult<Void> complete = new WaitableResult<>();
-    final RouteImpl route;
-
-    HandlerInvocation(RouteImpl route) {
-      this.route = route;
-    }
-  }
 
   // java: UrlMatcher.forGlob() has resolved and validated a glob against the base URL already. A null times
   // is Number.MAX_SAFE_INTEGER.
@@ -90,11 +80,11 @@ class RouteHandler {
   }
 
   private boolean handleImpl(RouteImpl route) {
-    HandlerInvocation handlerInvocation = new HandlerInvocation(route);
-    activeInvocations.add(handlerInvocation);
-    WaitableResult<Boolean> handledPromise = route.startHandling();
+    RouteImpl.Handling handling = route.startHandling();
+    WaitableResult<Void> complete = new WaitableResult<>();
+    activeInvocations.add(complete);
     try {
-      return handleInternal(route, handledPromise);
+      return handleInternal(route, handling.handledPromise, handling.didThrowPromise, complete);
     } catch (RuntimeException e) {
       // If the handler was stopped (without waiting for completion), we ignore all exceptions.
       if (ignoreException) {
@@ -108,8 +98,8 @@ class RouteHandler {
       }
       throw e;
     } finally {
-      handlerInvocation.complete.complete(null);
-      activeInvocations.remove(handlerInvocation);
+      complete.complete(null);
+      activeInvocations.remove(complete);
     }
   }
 
@@ -126,11 +116,16 @@ class RouteHandler {
     }
   }
 
-  private boolean handleInternal(RouteImpl route, WaitableResult<Boolean> handledPromise) {
+  private boolean handleInternal(RouteImpl route, WaitableResult<Boolean> handledPromise,
+                                 WaitableResult<Void> didThrowPromise, WaitableResult<Void> complete) {
     ++handledCount;
     // Extract handler into a variable to avoid [RouteHandler.handler] in the stack.
     Consumer<Route> handler = this.handler;
     handler.accept(route);
+    // java: the handler promise has resolved when the synchronous callback returns.
+    if (didThrowPromise.isDone()) {
+      complete.complete(null);
+    }
     // java: Promise.all([handledPromise, handler(route, route.request())]) cannot wait for a route the
     // handler keeps to handle later: the chain stops here as if the route was handled, and a later
     // fallback() continues the request (see RouteImpl.fallback).

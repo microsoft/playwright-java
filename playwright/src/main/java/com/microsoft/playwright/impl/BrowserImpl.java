@@ -191,6 +191,11 @@ public class BrowserImpl extends ChannelOwner implements Browser {
   }
 
   @Override
+  public String userAgent() {
+    return initializer.get("userAgent").getAsString();
+  }
+
+  @Override
   public BindResult bind(String title, BindOptions options) {
     BrowserStartServerParams params = toProtocol(options, BrowserStartServerParams.class);
     params.title = title;

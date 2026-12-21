@@ -20,6 +20,7 @@ package com.microsoft.playwright.tests.library;
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.Page;
+import com.microsoft.playwright.PlaywrightException;
 import com.microsoft.playwright.fixtures.BrowserName;
 import com.microsoft.playwright.fixtures.DisabledOnBrowser;
 import com.microsoft.playwright.fixtures.PlaywrightTest;
@@ -39,6 +40,7 @@ import static com.microsoft.playwright.fixtures.Utils.mapOf;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /** Port of tests/library/popup.spec.ts. */
 public class TestPopup {
@@ -309,18 +311,84 @@ public class TestPopup {
 
   @PlaywrightTest
   @DisplayName("PO-028 should not throw when click closes popup")
-  @DisabledOnBrowser(value = BrowserName.FIREFOX, reason = "fixme: locator.click: Target page, context or browser has been closed")
-  void shouldNotThrowWhenClickClosesPopup(BrowserName browserName, Page page, TestServer server) {
+  void shouldNotThrowWhenClickClosesPopup(Page page, TestServer server) {
     page.navigate(server.EMPTY_PAGE);
     Page popup = page.waitForPopup(() -> {
-      page.evaluate("async browserName => {\n" +
+      page.evaluate("() => {\n" +
         "  const w = window.open('about:blank');\n" +
-        "  if (browserName === 'firefox')\n" +
-        "    await new Promise(x => w.onload = x);\n" +
         "  w.document.body.innerHTML = `<button onclick=\"window.close()\">close</button>`;\n" +
-        "}", browserName.toString());
+        "}");
     });
     popup.getByRole(AriaRole.BUTTON).click();
+  }
+
+  @PlaywrightTest
+  @DisplayName("PO-031 should not throw when keyup closes popup")
+  void shouldNotThrowWhenKeyupClosesPopup(Page page, TestServer server) {
+    page.navigate(server.EMPTY_PAGE);
+    Page popup = page.waitForPopup(() -> page.evaluate("() => {\n" +
+      "  const w = window.open('about:blank');\n" +
+      "  w.document.body.innerHTML = `<input onkeyup=\"window.close()\">`;\n" +
+      "}"));
+    popup.locator("input").press("a");
+  }
+
+  @org.junit.jupiter.api.Nested
+  @org.junit.jupiter.params.ParameterizedClass
+  @org.junit.jupiter.params.provider.ValueSource(strings = {"Enter", "Space"})
+  class Key {
+    @org.junit.jupiter.params.Parameter
+    String key;
+
+    @PlaywrightTest
+    @DisplayName("PO-032 should not throw when ${key} clicks a button that closes popup")
+    void shouldNotThrowWhenKeyClicksAButtonThatClosesPopup(Page page, TestServer server) {
+      page.navigate(server.EMPTY_PAGE);
+      Page popup = page.waitForPopup(() -> page.evaluate("() => {\n" +
+        "  const w = window.open('about:blank');\n" +
+        "  w.document.body.innerHTML = `<button onclick=\"window.close()\">close</button>`;\n" +
+        "}"));
+      popup.getByRole(AriaRole.BUTTON).press(key);
+    }
+  }
+
+  @PlaywrightTest
+  @DisplayName("PO-033 should throw when the first click of dblclick closes popup")
+  void shouldThrowWhenTheFirstClickOfDblclickClosesPopup(Page page, TestServer server) {
+    page.navigate(server.EMPTY_PAGE);
+    Page popup = page.waitForPopup(() -> page.evaluate("() => {\n" +
+      "  const w = window.open('about:blank');\n" +
+      "  w.document.body.innerHTML = `<button onclick=\"window.close()\">close</button>`;\n" +
+      "}"));
+    // The delay gives the popup time to close before the second click.
+    PlaywrightException error = assertThrows(PlaywrightException.class,
+      () -> popup.getByRole(AriaRole.BUTTON).dblclick(new com.microsoft.playwright.Locator.DblclickOptions().setDelay(2000)));
+    assertTrue(error.getMessage().contains(com.microsoft.playwright.fixtures.Utils.kTargetClosedErrorMessage));
+  }
+
+  @PlaywrightTest
+  @DisplayName("PO-034 should not throw when keydown closes popup")
+  void shouldNotThrowWhenKeydownClosesPopup(Page page, TestServer server) {
+    page.navigate(server.EMPTY_PAGE);
+    Page popup = page.waitForPopup(() -> page.evaluate("() => {\n" +
+      "  const w = window.open('about:blank');\n" +
+      "  w.document.body.innerHTML = `<input onkeydown=\"window.close()\">`;\n" +
+      "}"));
+    popup.locator("input").press("a");
+  }
+
+  @PlaywrightTest
+  @DisplayName("PO-035 should throw when typing the first character closes popup")
+  void shouldThrowWhenTypingTheFirstCharacterClosesPopup(Page page, TestServer server) {
+    page.navigate(server.EMPTY_PAGE);
+    Page popup = page.waitForPopup(() -> page.evaluate("() => {\n" +
+      "  const w = window.open('about:blank');\n" +
+      "  w.document.body.innerHTML = `<input onkeydown=\"window.close()\">`;\n" +
+      "}"));
+    // The delay gives the popup time to close before the second character.
+    PlaywrightException error = assertThrows(PlaywrightException.class,
+      () -> popup.locator("input").pressSequentially("ab", new com.microsoft.playwright.Locator.PressSequentiallyOptions().setDelay(2000)));
+    assertTrue(error.getMessage().contains(com.microsoft.playwright.fixtures.Utils.kTargetClosedErrorMessage));
   }
 
   private static void waitForRafs(Page page, int count) {

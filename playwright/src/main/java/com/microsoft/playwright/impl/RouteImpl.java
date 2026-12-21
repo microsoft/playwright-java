@@ -44,8 +44,8 @@ import static com.microsoft.playwright.impl.isomorphic.MimeType.getMimeTypeForPa
 
 public class RouteImpl extends ChannelOwner implements Route {
   private WaitableResult<Boolean> handlingPromise = null;
+  private WaitableResult<Void> didThrowPromise = null;
   BrowserContextImpl context;
-  boolean didThrow = false;
 
   final RouteChannel channel = new RouteChannel(this);
   private final RouteInitializer routeInitializer;
@@ -64,9 +64,21 @@ public class RouteImpl extends ChannelOwner implements Route {
 
   // java: _raceWithTargetClose is not ported, route actions do not wait for the reply.
 
-  WaitableResult<Boolean> startHandling() {
+  static class Handling {
+    final WaitableResult<Boolean> handledPromise;
+    final WaitableResult<Void> didThrowPromise;
+
+    Handling(WaitableResult<Boolean> handledPromise, WaitableResult<Void> didThrowPromise) {
+      this.handledPromise = handledPromise;
+      this.didThrowPromise = didThrowPromise;
+    }
+  }
+
+  // java: the two promises of _startHandling() are returned in a holder.
+  Handling startHandling() {
     handlingPromise = new WaitableResult<>();
-    return handlingPromise;
+    didThrowPromise = new WaitableResult<>();
+    return new Handling(handlingPromise, didThrowPromise);
   }
 
   @Override
@@ -137,11 +149,12 @@ public class RouteImpl extends ChannelOwner implements Route {
 
   private void handleRoute(Runnable callback) {
     checkNotHandled();
+    WaitableResult<Void> didThrowPromise = this.didThrowPromise;
     try {
       callback.run();
       reportHandled(true);
     } catch (RuntimeException e) {
-      didThrow = true;
+      didThrowPromise.complete(null);
       throw e;
     }
   }
@@ -248,6 +261,7 @@ public class RouteImpl extends ChannelOwner implements Route {
   void reportHandled(boolean done) {
     WaitableResult<Boolean> chain = handlingPromise;
     handlingPromise = null;
+    didThrowPromise = null;
     chain.complete(done);
   }
 

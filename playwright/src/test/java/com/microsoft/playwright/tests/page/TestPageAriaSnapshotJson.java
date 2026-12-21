@@ -174,17 +174,65 @@ public class TestPageAriaSnapshotJson {
 
   @PlaywrightTest
   @DisplayName("AR-103 should snapshot iframes in ai mode")
-  void shouldSnapshotIframesInAiMode(Page page) {
+  void shouldSnapshotIframesInAiMode(Page page, TestServer server) {
+    server.setRoute("/outer.html", (req, res) -> {
+      res.setHeader("Content-Type", "text/html");
+      res.end("\n" +
+        "      <button style=\"position:absolute;left:10px;top:15px;width:80px;height:20px\">In frame</button>\n" +
+        "      <iframe style=\"position:absolute;left:30px;top:40px;width:200px;height:100px;border:3px solid;padding:9px\"\n" +
+        "        src=\"" + server.CROSS_PROCESS_PREFIX + "/inner.html\"></iframe>\n" +
+        "    ");
+    });
+    server.setRoute("/inner.html", (req, res) -> {
+      res.setHeader("Content-Type", "text/html");
+      res.end("<button style=\"position:absolute;left:8px;top:8px;width:80px;height:20px\" onclick=\"this.textContent='Clicked'\">Nested</button>");
+    });
     page.setContent("\n" +
       "    <h1>Hello</h1>\n" +
-      "    <iframe srcdoc=\"<button>In frame</button>\"></iframe>\n" +
+      "    <iframe style=\"position:absolute;left:400px;top:200px;width:300px;height:200px;border:5px solid;padding:7px\"\n" +
+      "      src=\"" + server.PREFIX + "/outer.html\"></iframe>\n" +
       "  ");
-    JsonArray json = JsonParser.parseString(page.ariaSnapshotJSON(new Page.AriaSnapshotJSONOptions().setMode(AriaSnapshotMode.AI))).getAsJsonArray();
+    JsonArray json = JsonParser.parseString(page.ariaSnapshotJSON(new Page.AriaSnapshotJSONOptions().setMode(AriaSnapshotMode.AI).setBoxes(true))).getAsJsonArray();
     JsonObject iframe = findNode(json, node -> "iframe".equals(node.get("role").getAsString()));
     assertNotNull(iframe.get("ref"));
     JsonObject button = findNode(iframe.getAsJsonArray("children"), node -> "button".equals(node.get("role").getAsString()));
     assertEquals("In frame", button.get("name").getAsString());
     assertTrue(button.get("ref").getAsString().matches("^f\\d+e\\d+$"));
+    assertEquals(new Gson().toJsonTree(mapOf("x", 422, "y", 227, "width", 80, "height", 20)), button.get("box"));
+    JsonObject nested = findNode(iframe.getAsJsonArray("children"), node -> node.has("name") && "Nested".equals(node.get("name").getAsString()));
+    assertEquals(new Gson().toJsonTree(mapOf("x", 462, "y", 272, "width", 80, "height", 20)), nested.get("box"));
+    JsonArray aiLocatorSnapshot = JsonParser.parseString(page.getByRef(nested.get("ref").getAsString())
+      .ariaSnapshotJSON(new Locator.AriaSnapshotJSONOptions().setMode(AriaSnapshotMode.AI).setBoxes(true))).getAsJsonArray();
+    assertEquals(nested.get("box"), findNode(aiLocatorSnapshot, node -> "button".equals(node.get("role").getAsString())).get("box"));
+    JsonArray locatorSnapshot = JsonParser.parseString(page.getByRef(nested.get("ref").getAsString())
+      .ariaSnapshotJSON(new Locator.AriaSnapshotJSONOptions().setBoxes(true))).getAsJsonArray();
+    assertEquals(nested.get("box"), findNode(locatorSnapshot, node -> "button".equals(node.get("role").getAsString())).get("box"));
+    JsonObject box = nested.getAsJsonObject("box");
+    page.mouse().click(box.get("x").getAsDouble() + box.get("width").getAsDouble() / 2,
+      box.get("y").getAsDouble() + box.get("height").getAsDouble() / 2);
+    assertThat(page.frameLocator("iframe").frameLocator("iframe").getByRole(com.microsoft.playwright.options.AriaRole.BUTTON)).hasText("Clicked");
+  }
+
+  @PlaywrightTest
+  @DisplayName("AR-180 should snapshot boxes when the frame has no bounding box")
+  void shouldSnapshotBoxesWhenTheFrameHasNoBoundingBox(Page page) {
+    page.setContent("<iframe srcdoc=\"<button style='position:absolute;left:10px;top:15px;width:80px;height:20px'>In frame</button>\"></iframe>");
+    Locator button = page.frameLocator("iframe").locator("button");
+    assertThat(button).hasCount(1);
+    page.locator("iframe").evaluate("iframe => iframe.style.display = 'none'");
+    assertNull(page.locator("iframe").boundingBox());
+    for (AriaSnapshotMode mode : asList(AriaSnapshotMode.DEFAULT, AriaSnapshotMode.AI)) {
+      JsonElement withoutBoxes = JsonParser.parseString(button.ariaSnapshotJSON(new Locator.AriaSnapshotJSONOptions().setMode(mode)));
+      JsonArray json = JsonParser.parseString(button.ariaSnapshotJSON(new Locator.AriaSnapshotJSONOptions().setMode(mode).setBoxes(true).setTimeout(2000))).getAsJsonArray();
+      JsonArray nodes = json.deepCopy();
+      for (JsonElement node : nodes) {
+        node.getAsJsonObject().remove("box");
+      }
+      assertEquals(withoutBoxes, nodes);
+      if (json.size() > 0) {
+        assertEquals(new Gson().toJsonTree(mapOf("x", 10, "y", 15, "width", 80, "height", 20)), json.get(0).getAsJsonObject().get("box"));
+      }
+    }
   }
 
   @PlaywrightTest

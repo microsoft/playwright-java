@@ -18,6 +18,7 @@
 
 package com.microsoft.playwright.impl.protocol;
 
-public class BrowserDefaultUserAgentForTestResult {
-  public String userAgent;
+public class TracingHarRecordRequestParams {
+  public String harId;
+  public com.microsoft.playwright.impl.RequestImpl request;
 }

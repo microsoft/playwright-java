@@ -26,4 +26,5 @@ public class RecordHarOptions {
   public String urlRegexFlags;
   public String harPath;
   public String resourcesDir;
+  public Boolean recordOnRoute;
 }

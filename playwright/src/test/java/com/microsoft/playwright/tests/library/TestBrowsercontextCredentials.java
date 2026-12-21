@@ -27,6 +27,8 @@ import com.microsoft.playwright.fixtures.Env;
 import com.microsoft.playwright.fixtures.Fixture;
 import com.microsoft.playwright.fixtures.PlaywrightTest;
 import com.microsoft.playwright.fixtures.TestServer;
+import com.microsoft.playwright.fixtures.HttpsTestServer;
+import com.microsoft.playwright.fixtures.ProxyServer;
 import com.microsoft.playwright.options.HttpCredentials;
 import org.junit.jupiter.api.DisplayName;
 
@@ -207,6 +209,20 @@ public class TestBrowsercontextCredentials {
       .setHttpCredentials(new HttpCredentials("user", "pass").setOrigin(server.PREFIX)));
     Page page = context.newPage();
     Response response = page.navigate(server.EMPTY_PAGE);
+    assertEquals(200, response.status());
+    context.close();
+  }
+
+  @PlaywrightTest
+  @DisplayName("AU-025 should work with matching origin on the default https port")
+  void shouldWorkWithMatchingOriginOnTheDefaultHttpsPort(Browser browser, HttpsTestServer httpsServer, ProxyServer proxyServer) {
+    httpsServer.setAuth("/empty.html", "user", "pass");
+    proxyServer.forwardTo(httpsServer.PORT, new ProxyServer.ForwardOptions().setAllowConnectRequests(true));
+    BrowserContext context = browser.newContext(new Browser.NewContextOptions()
+      .setIgnoreHTTPSErrors(true).setProxy(proxyServer.HOST)
+      .setHttpCredentials(new HttpCredentials("user", "pass").setOrigin("https://non-existent.test")));
+    Page page = context.newPage();
+    Response response = page.navigate("https://non-existent.test/empty.html");
     assertEquals(200, response.status());
     context.close();
   }
