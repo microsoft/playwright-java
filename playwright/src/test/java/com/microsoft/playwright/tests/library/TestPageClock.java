@@ -164,6 +164,28 @@ public class TestPageClock {
     }
 
     @PlaywrightTest
+    @DisplayName("CK-224 reports all callback errors to the page")
+    void reportsAllCallbackErrorsToThePage(Page page) {
+      List<String> pageErrors = new ArrayList<>();
+      // Java: pageerror is "name: message\nstack"; upstream reads error.message.
+      page.onPageError(error -> pageErrors.add(error.split("\n", 2)[0].substring(error.indexOf(": ") + 2)));
+      JSHandle windowErrors = page.evaluateHandle("() => {\n" +
+        "  const errors = [];\n" +
+        "  window.addEventListener('error', event => errors.push(event.message));\n" +
+        "  return errors;\n" +
+        "}");
+      page.evaluate("async () => {\n" +
+        "  setTimeout(() => { throw new Error('first'); }, 100);\n" +
+        "  setTimeout(() => { throw new Error('second'); }, 110);\n" +
+        "}");
+      PlaywrightException error = assertThrows(PlaywrightException.class, () -> page.clock().runFor(120));
+      assertTrue(error.getMessage().contains("first"));
+      page.waitForCondition(() -> pageErrors.equals(Arrays.asList("first", "second")));
+      assertEquals(Arrays.asList("first", "second"), pageErrors);
+      assertEquals(2, ((List<?>) windowErrors.jsonValue()).size());
+    }
+
+    @PlaywrightTest
     @DisplayName("CK-008 creates updated Date while ticking")
     void createsUpdatedDateWhileTicking(Page page, Calls calls) {
       page.clock().setSystemTime(0);
@@ -535,6 +557,26 @@ public class TestPageClock {
 
   @Nested
   class WhileRunning {
+    @PlaywrightTest
+    @DisplayName("CK-223 should report callback errors while running")
+    void shouldReportCallbackErrorsWhileRunning(Page page) {
+      page.clock().install();
+      List<String> pageErrors = new ArrayList<>();
+      // Java: pageerror is "name: message\nstack"; upstream reads error.message.
+      page.onPageError(error -> pageErrors.add(error.split("\n", 2)[0].substring(error.indexOf(": ") + 2)));
+      JSHandle windowErrors = page.evaluateHandle("() => {\n" +
+        "  const errors = [];\n" +
+        "  window.addEventListener('error', event => errors.push(event.message));\n" +
+        "  requestAnimationFrame(() => { throw new Error('animation frame'); });\n" +
+        "  setTimeout(() => { throw new Error('timeout'); }, 100);\n" +
+        "  setTimeout('throw new Error(\"string timeout\")', 200);\n" +
+        "  return errors;\n" +
+        "}");
+      page.waitForCondition(() -> pageErrors.equals(Arrays.asList("animation frame", "timeout", "string timeout")));
+      assertEquals(Arrays.asList("animation frame", "timeout", "string timeout"), pageErrors);
+      assertEquals(3, ((List<?>) windowErrors.jsonValue()).size());
+    }
+
     @PlaywrightTest
     @DisplayName("CK-035 should progress time")
     void shouldProgressTime(Page page) {
