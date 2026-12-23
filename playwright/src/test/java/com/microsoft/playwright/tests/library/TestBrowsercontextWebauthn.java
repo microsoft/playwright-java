@@ -430,4 +430,60 @@ public class TestBrowsercontextWebauthn {
     assertEquals(true, includes(fromBase64Url((String) registrationResponse.get("attestationObject")), authData));
     assertEquals(0x40, authData[32] & 0x40);
   }
+
+  @PlaywrightTest
+  @DisplayName("AU-026 should register a credential from JSON options")
+  void shouldRegisterACredentialFromJSONOptions(ContextFactory contextFactory, TestServer server) {
+    BrowserContext context = contextFactory.newContext();
+    context.credentials().install();
+    Page page = context.newPage();
+    page.navigate(server.EMPTY_PAGE);
+
+    Map<?, ?> result = (Map<?, ?>) page.evaluate("async ({ rpId }) => {\n" +
+      "  const publicKey = PublicKeyCredential.parseCreationOptionsFromJSON({\n" +
+      "    challenge: '-_8',\n" +
+      "    rp: { id: rpId, name: 'Test RP' },\n" +
+      "    user: { id: 'AQIDBA', name: 'u', displayName: 'User' },\n" +
+      "    pubKeyCredParams: [{ type: 'public-key', alg: -7 }],\n" +
+      "    authenticatorSelection: { residentKey: 'required' },\n" +
+      "  });\n" +
+      "  const created = await navigator.credentials.create({ publicKey });\n" +
+      "  return {\n" +
+      "    id: created.id,\n" +
+      "    challenge: JSON.parse(new TextDecoder().decode(created.response.clientDataJSON)).challenge,\n" +
+      "  };\n" +
+      "}", mapOf("rpId", server.HOSTNAME));
+
+    // The authenticator receives the challenge and the user id that the JSON options carry.
+    assertEquals("-_8", result.get("challenge"));
+    VirtualCredential credential = context.credentials().get().get(0);
+    assertEquals(result.get("id"), credential.id);
+    assertEquals("AQIDBA", credential.userHandle);
+  }
+
+  @PlaywrightTest
+  @DisplayName("AU-027 should authenticate from JSON options")
+  void shouldAuthenticateFromJSONOptions(ContextFactory contextFactory, TestServer server) {
+    BrowserContext context = contextFactory.newContext();
+    VirtualCredential known = context.credentials().create(server.HOSTNAME);
+    context.credentials().install();
+    Page page = context.newPage();
+    page.navigate(server.EMPTY_PAGE);
+
+    Object result = page.evaluate("async ({ rpId, credentialId }) => {\n" +
+      "  const publicKey = PublicKeyCredential.parseRequestOptionsFromJSON({\n" +
+      "    challenge: '-_8',\n" +
+      "    rpId,\n" +
+      "    allowCredentials: [{ type: 'public-key', id: credentialId }],\n" +
+      "  });\n" +
+      "  const cred = await navigator.credentials.get({ publicKey });\n" +
+      "  return {\n" +
+      "    id: cred.id,\n" +
+      "    challenge: JSON.parse(new TextDecoder().decode(cred.response.clientDataJSON)).challenge,\n" +
+      "  };\n" +
+      "}", mapOf("rpId", server.HOSTNAME, "credentialId", known.id));
+
+    // The authenticator receives the challenge and the credential id that the JSON options carry.
+    assertEquals(mapOf("id", known.id, "challenge", "-_8"), result);
+  }
 }

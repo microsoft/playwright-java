@@ -30,6 +30,9 @@ import com.microsoft.playwright.fixtures.TestServer;
 import com.microsoft.playwright.options.Cookie;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.params.Parameter;
+import org.junit.jupiter.params.ParameterizedClass;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -758,50 +761,61 @@ public class TestPageRequestContinue {
       () -> assertEquals("foo", serverRequest.headers.get("custom")));
   }
 
-  @PlaywrightTest
-  @DisplayName("RO-089 propagate headers cross origin redirect")
-  void propagateHeadersCrossOriginRedirect(Page page, TestServer server) throws Exception {
-    page.navigate(server.PREFIX + "/empty.html");
-    CompletableFuture<TestServer.Request> serverRequestPromise = new CompletableFuture<>();
-    server.setRoute("/something", (request, response) -> {
-      if (request.method.equals("OPTIONS")) {
-        response.writeHead(204,
-          "Access-Control-Allow-Origin", server.PREFIX,
-          "Access-Control-Allow-Credentials", "true",
-          "Access-Control-Allow-Methods", "POST, GET, OPTIONS, DELETE",
-          "Access-Control-Allow-Headers", "authorization,cookie,custom");
-        response.end();
-        return;
+  @Nested
+  @ParameterizedClass
+  @ValueSource(booleans = {false, true})
+  class WithInterception {
+    @Parameter
+    boolean intercept;
+
+    @PlaywrightTest
+    @DisplayName("RO-089 propagate headers cross origin redirect${intercept ? ' with interception' : ''}")
+    void propagateHeadersCrossOriginRedirect(Page page, TestServer server) throws Exception {
+      page.navigate(server.PREFIX + "/empty.html");
+      if (intercept) {
+        page.route("**/*", route -> route.resume());
       }
-      serverRequestPromise.complete(request);
-      response.writeHead(200,
-        "Access-Control-Allow-Origin", server.PREFIX,
-        "Access-Control-Allow-Credentials", "true");
-      response.end("done");
-    });
-    server.setRoute("/redirect", (request, response) -> {
-      response.writeHead(301, "location", server.CROSS_PROCESS_PREFIX + "/something");
-      response.end();
-    });
-    page.evaluate("() => document.cookie = 'a=b'");
-    Object text = page.evaluate("async url => {\n" +
-      "  const data = await fetch(url, {\n" +
-      "    headers: {\n" +
-      "      authorization: 'credentials',\n" +
-      "      custom: 'foo'\n" +
-      "    },\n" +
-      "    credentials: 'include',\n" +
-      "  });\n" +
-      "  return data.text();\n" +
-      "}", server.PREFIX + "/redirect");
-    assertEquals("done", text);
-    TestServer.Request serverRequest = serverRequestPromise.get();
-    // Authorization header not propagated to cross-origin redirect.
-    // expect.soft
-    assertAll(
-      () -> assertFalse(truthy(serverRequest.headers.get("authorization"))),
-      () -> assertFalse(truthy(serverRequest.headers.get("cookie"))),
-      () -> assertEquals("foo", serverRequest.headers.get("custom")));
+      CompletableFuture<TestServer.Request> serverRequestPromise = new CompletableFuture<>();
+      server.setRoute("/something", (request, response) -> {
+        if (request.method.equals("OPTIONS")) {
+          response.writeHead(204,
+            "Access-Control-Allow-Origin", server.PREFIX,
+            "Access-Control-Allow-Credentials", "true",
+            "Access-Control-Allow-Methods", "POST, GET, OPTIONS, DELETE",
+            "Access-Control-Allow-Headers", "authorization,cookie,custom");
+          response.end();
+          return;
+        }
+        serverRequestPromise.complete(request);
+        response.writeHead(200,
+          "Access-Control-Allow-Origin", server.PREFIX,
+          "Access-Control-Allow-Credentials", "true");
+        response.end("done");
+      });
+      server.setRoute("/redirect", (request, response) -> {
+        response.writeHead(301, "location", server.CROSS_PROCESS_PREFIX + "/something");
+        response.end();
+      });
+      page.evaluate("() => document.cookie = 'a=b'");
+      Object text = page.evaluate("async url => {\n" +
+        "  const data = await fetch(url, {\n" +
+        "    headers: {\n" +
+        "      authorization: 'credentials',\n" +
+        "      custom: 'foo'\n" +
+        "    },\n" +
+        "    credentials: 'include',\n" +
+        "  });\n" +
+        "  return data.text();\n" +
+        "}", server.PREFIX + "/redirect");
+      assertEquals("done", text);
+      TestServer.Request serverRequest = serverRequestPromise.get();
+      // Authorization header not propagated to cross-origin redirect.
+      // expect.soft
+      assertAll(
+        () -> assertFalse(truthy(serverRequest.headers.get("authorization"))),
+        () -> assertFalse(truthy(serverRequest.headers.get("cookie"))),
+        () -> assertEquals("foo", serverRequest.headers.get("custom")));
+    }
   }
 
   @PlaywrightTest
