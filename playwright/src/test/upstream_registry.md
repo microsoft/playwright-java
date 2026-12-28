@@ -372,6 +372,8 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `AU-023` | `library/browsercontext-webauthn.spec.ts` | should preserve signCount via the storageState option |
 | `AU-024` | `library/browsercontext-webauthn.spec.ts` | should serialize credentials with toJSON |
 | `AU-025` | `library/browsercontext-credentials.spec.ts` | should work with matching origin on the default https port |
+| `AU-026` | `library/browsercontext-webauthn.spec.ts` | should register a credential from JSON options |
+| `AU-027` | `library/browsercontext-webauthn.spec.ts` | should authenticate from JSON options |
 
 ### AW — Auto-waiting
 
@@ -1255,6 +1257,8 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `CK-220` | `library/page-clock.spec.ts` | while on pause › should keep timers scheduled during load pending when paused |
 | `CK-221` | `library/unit/clock.spec.ts` | runFor › should wait for an in-progress timer after replay pauses the clock |
 | `CK-222` | `library/unit/clock.spec.ts` | stubTimers › should keep EventTarget methods on performance |
+| `CK-223` | `library/page-clock.spec.ts` | while running › should report callback errors while running |
+| `CK-224` | `library/page-clock.spec.ts` | runFor › reports all callback errors to the page |
 
 ### CL — Click
 
@@ -4526,7 +4530,7 @@ subsystem, add a row to the Subsystems table. Then update this file:
 | `RO-086` | `page/page-request-continue.spec.ts` | continue should delete headers on redirects |
 | `RO-087` | `page/page-request-continue.spec.ts` | propagate headers same origin redirect |
 | `RO-088` | `page/page-request-continue.spec.ts` | propagate headers cross origin |
-| `RO-089` | `page/page-request-continue.spec.ts` | propagate headers cross origin redirect |
+| `RO-089` | `page/page-request-continue.spec.ts` | propagate headers cross origin {redirect, redirect with interception} *(2 copies)* |
 | `RO-090` | `page/page-request-continue.spec.ts` | propagate headers cross origin redirect after interception |
 | `RO-091` | `page/page-request-continue.spec.ts` | continue should pass on 307 cross-origin redirect |
 | `RO-092` | `page/page-request-continue.spec.ts` | should intercept css variable with background url |

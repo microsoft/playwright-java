@@ -5,4 +5,4 @@
 #   git log <commit>..main --oneline -- tests/page tests/library tests/registry.md
 #   git diff <commit>..main -- tests/page tests/library tests/registry.md
 # and move this line forward together with the registry copy and the ports.
-204ed93b685bcf36710f90ee1a8c0c0be6765f78 2026-12-21 fix(mcp): treat an invalid /pattern/flags find regex as a plain regex (#44934)
+fc76d166768430e7303e7580ba1dfdf9b0fb06a0 2026-12-22 fix(webauthn): parse JSON options with the virtual authenticator (#44958)
