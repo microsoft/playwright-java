@@ -1,8 +1,8 @@
 # The commit of microsoft/playwright (the checkout in ../playwright) that the port of tests/page
 # and tests/library is based on: upstream_registry.md is the tests/registry.md of that commit, and
-# the ported tests follow its spec files. The checkout is ahead of the driver this repo bundles.
+# the ported tests follow its spec files. The driver is pinned to the same commit.
 # To find the upstream changes that are still to port, run in ../playwright:
 #   git log <commit>..main --oneline -- tests/page tests/library tests/registry.md
 #   git diff <commit>..main -- tests/page tests/library tests/registry.md
 # and move this line forward together with the registry copy and the ports.
-fc76d166768430e7303e7580ba1dfdf9b0fb06a0 2026-12-22 fix(webauthn): parse JSON options with the virtual authenticator (#44958)
+0b42939eb4c6c2a6920eebefa130c29e52f411a2 2026-12-29 fix(server): check Host and Origin the same way in all servers (#45074)

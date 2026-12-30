@@ -68,6 +68,78 @@ public class TestPageEventConsole {
   }
 
   @PlaywrightTest
+  @DisplayName("CM-022 should keep console arguments with a console text listener")
+  void shouldKeepConsoleArgumentsWithAConsoleTextListener(Page page) {
+    ConsoleMessage[] text = {null};
+    page.onConsoleMessage(new Consumer<ConsoleMessage>() {
+      @Override
+      public void accept(ConsoleMessage message) {
+        page.offConsoleMessage(this);
+        text[0] = message;
+      }
+    }, new Page.OnConsoleMessageOptions().setOmitArgs(true));
+    ConsoleMessage message = page.context().waitForConsoleMessage(
+        () -> page.evaluate("() => console.log({ foo: 'bar' }, document.body)"));
+    assertEquals(message.text(), text[0].text());
+    assertEquals(message.type(), text[0].type());
+    assertEquals(message.location(), text[0].location());
+    assertEquals(message.timestamp(), text[0].timestamp());
+    assertEquals(java.util.Collections.emptyList(), text[0].args());
+    assertEquals(mapOf("foo", "bar"), message.args().get(0).jsonValue());
+    assertEquals("BODY", message.args().get(1).asElement().evaluate("element => element.tagName"));
+  }
+
+  @PlaywrightTest
+  @DisplayName("CM-025 should omit console arguments per listener on the same page")
+  void shouldOmitConsoleArgumentsPerListenerOnTheSamePage(Page page) {
+    List<ConsoleMessage> textMessages = new ArrayList<>();
+    List<ConsoleMessage> messages = new ArrayList<>();
+    page.onConsoleMessage(textMessages::add, new Page.OnConsoleMessageOptions().setOmitArgs(true));
+    page.onConsoleMessage(messages::add, new Page.OnConsoleMessageOptions().setOmitArgs(false));
+    page.evaluate("() => console.log({ foo: 'bar' })");
+    assertEquals(1, textMessages.size());
+    assertEquals(1, messages.size());
+    assertEquals(messages.get(0).text(), textMessages.get(0).text());
+    assertEquals(java.util.Collections.emptyList(), textMessages.get(0).args());
+    assertEquals(mapOf("foo", "bar"), messages.get(0).args().get(0).jsonValue());
+  }
+
+  @PlaywrightTest
+  @DisplayName("CM-027 should keep console history arguments with omitted listener arguments")
+  void shouldKeepConsoleHistoryArgumentsWithOmittedListenerArguments(Page page) {
+    List<ConsoleMessage> messages = new ArrayList<>();
+    page.onConsoleMessage(messages::add, new Page.OnConsoleMessageOptions().setOmitArgs(true));
+    page.evaluate("() => console.log({ foo: 'bar' })");
+    List<ConsoleMessage> history = page.consoleMessages();
+    assertEquals(1, messages.size());
+    assertEquals(java.util.Collections.emptyList(), messages.get(0).args());
+    assertEquals(1, history.size());
+    assertEquals(mapOf("foo", "bar"), history.get(0).args().get(0).jsonValue());
+  }
+
+  @PlaywrightTest
+  @DisplayName("CM-029 should receive all messages after consoleMessages with omitted arguments")
+  void shouldReceiveAllMessagesAfterConsoleMessagesWithOmittedArguments(Page page) {
+    page.evaluate("() => {\n" +
+        "    let i = 0;\n" +
+        "    const log = () => {\n" +
+        "      for (let j = 0; j < 5; j++)\n" +
+        "        console.log('message' + i++);\n" +
+        "      if (i < 100)\n" +
+        "        setTimeout(log, 0);\n" +
+        "    };\n" +
+        "    setTimeout(log, 0);\n" +
+        "  }");
+    List<ConsoleMessage> messages = page.consoleMessages();
+    page.onConsoleMessage(messages::add, new Page.OnConsoleMessageOptions().setOmitArgs(true));
+    List<String> expected = new ArrayList<>();
+    for (int i = 0; i < 100; i++) {
+      expected.add("message" + i);
+    }
+    expectPollToEqual(page, () -> messages.stream().map(ConsoleMessage::text).collect(Collectors.toList()), expected);
+  }
+
+  @PlaywrightTest
   @DisplayName("CM-001 should work @smoke")
   void shouldWork(Page page, BrowserName browserName) {
     ConsoleMessage[] message = {null};

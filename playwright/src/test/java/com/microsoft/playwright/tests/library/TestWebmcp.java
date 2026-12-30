@@ -17,6 +17,7 @@
 package com.microsoft.playwright.tests.library;
 
 import com.microsoft.playwright.BrowserType;
+import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.Frame;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.PlaywrightException;
@@ -32,6 +33,7 @@ import com.microsoft.playwright.fixtures.TestServer;
 import com.microsoft.playwright.options.WebMCPTool;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -41,6 +43,8 @@ import java.util.function.Function;
 import java.util.regex.Pattern;
 
 import static com.microsoft.playwright.fixtures.Utils.mapOf;
+import static com.microsoft.playwright.fixtures.Utils.kRegisterAnnotatedWebMCPTool;
+import static com.microsoft.playwright.fixtures.Utils.browserMajorVersion;
 import static java.util.Arrays.asList;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -66,7 +70,7 @@ public class TestWebmcp {
     if (launchOptions.args != null) {
       args.addAll(launchOptions.args);
     }
-    args.add("--enable-features=WebMCP");
+    args.add("--enable-features=WebMCP,WebMCPv2");
     return launchOptions.setArgs(args);
   }
 
@@ -78,18 +82,18 @@ public class TestWebmcp {
   private static String registerScript(String tools) {
     return "<script>\n" +
       "    const modelContext = document.modelContext || navigator.modelContext;\n" +
+      "    " + kRegisterAnnotatedWebMCPTool + "\n" +
       "    " + tools + "\n" +
       "  </script>";
   }
 
   private static final String kAdd = "\n" +
-    "  modelContext.registerTool({\n" +
+    "  registerAnnotatedTool({\n" +
     "    name: 'add',\n" +
     "    description: 'Adds two numbers',\n" +
     "    inputSchema: { type: 'object', properties: { a: { type: 'number' }, b: { type: 'number' } }, required: ['a', 'b'] },\n" +
-    "    annotations: { readOnlyHint: true },\n" +
     "    async execute(input) { return { content: [{ type: 'text', text: String(input.a + input.b) }] }; },\n" +
-    "  });\n";
+    "  }, { readOnly: true });\n";
 
   private static final Map<String, Object> kAddSchema = mapOf(
     "type", "object",
@@ -190,8 +194,9 @@ public class TestWebmcp {
     page.navigate(server.PREFIX + "/");
 
     PlaywrightException error = assertThrows(PlaywrightException.class, () -> page.webmcp().callTool("throwing"));
-    // Chromium does not report the error that the tool threw.
-    assertTrue(Pattern.compile(browserName == BrowserName.CHROMIUM ? "the invocation failed|Tool execution failed" : "boom").matcher(error.getMessage()).find());
+    // Chromium before 162 does not report the error that the tool threw.
+    assertTrue(Pattern.compile(browserName == BrowserName.CHROMIUM ? "the invocation failed|Tool execution failed|ToolExecutionError: boom" : "boom").matcher(error.getMessage()).find());
+
   }
 
   @PlaywrightTest
@@ -359,5 +364,260 @@ public class TestWebmcp {
     assertPlainTool("echo-nested", "Echoes nested", nestedTools.get(0));
     assertEquals(textResult("frame"), frame.webmcp().callTool("echo-frame"));
     assertEquals(textResult("nested"), nested.webmcp().callTool("echo-nested"));
+  }
+
+  @PlaywrightTest
+  @DisplayName("WM-028 should list consequential and untrusted content annotations")
+  void shouldListConsequentialAndUntrustedContentAnnotations(Page page, TestServer server, BrowserName browserName, Browser browser) {
+    assumeFalse(browserName != BrowserName.CHROMIUM || browserMajorVersion(browser) < 154, "The consequential annotation needs Chromium 154 or later");
+    serve(server, "/", registerScript("\n" +
+        "    registerAnnotatedTool({\n" +
+        "      name: 'checkout',\n" +
+        "      description: 'Places the order',\n" +
+        "      inputSchema: { type: 'object' },\n" +
+        "      async execute() {},\n" +
+        "    }, { consequential: true });\n" +
+        "    registerAnnotatedTool({\n" +
+        "      name: 'reviews',\n" +
+        "      description: 'Lists the reviews',\n" +
+        "      inputSchema: { type: 'object' },\n" +
+        "      async execute() {},\n" +
+        "    }, { readOnly: true, untrustedContent: true });\n" +
+        "  "));
+    page.navigate(server.PREFIX + "/");
+    List<WebMCPTool> tools = sortedByName(page.webmcp().tools());
+    assertEquals(2, tools.size());
+    assertEquals("checkout", tools.get(0).name);
+    assertEquals("Places the order", tools.get(0).description);
+    assertEquals(mapOf("type", "object"), tools.get(0).inputSchema);
+    assertEquals(true, tools.get(0).annotations.consequential);
+    assertNull(tools.get(0).annotations.readOnly);
+    assertNull(tools.get(0).annotations.untrustedContent);
+    assertEquals("reviews", tools.get(1).name);
+    assertEquals("Lists the reviews", tools.get(1).description);
+    assertEquals(mapOf("type", "object"), tools.get(1).inputSchema);
+    assertEquals(true, tools.get(1).annotations.readOnly);
+    assertEquals(true, tools.get(1).annotations.untrustedContent);
+    assertNull(tools.get(1).annotations.consequential);
+  }
+
+  @Nested
+  @EnabledOnBrowser(value = BrowserName.CHROMIUM, reason = "WebMCP events are only supported in Chromium")
+  class WebMCPEvents {
+    @PlaywrightTest
+    @DisplayName("WM-016 should emit toolsupdated during page load")
+    void shouldEmitToolsupdatedDuringPageLoad(Page page, TestServer server) {
+      serve(server, "/", registerScript(kAdd));
+      List<List<Object>> events = new ArrayList<>();
+      page.webmcp().onToolsUpdated(() -> events.add(new ArrayList<>()));
+      page.navigate(server.PREFIX + "/");
+      page.waitForCondition(() -> events.equals(asList(new ArrayList<>())));
+      assertEquals(asList(new ArrayList<>()), events);
+      List<WebMCPTool> tools = page.webmcp().tools();
+      assertEquals(1, tools.size());
+      assertEquals("add", tools.get(0).name);
+      assertEquals("Adds two numbers", tools.get(0).description);
+      assertEquals(kAddSchema, tools.get(0).inputSchema);
+      assertEquals(true, tools.get(0).annotations.readOnly);
+      assertNull(tools.get(0).annotations.consequential);
+      assertNull(tools.get(0).annotations.untrustedContent);
+    }
+
+    @PlaywrightTest
+    @DisplayName("WM-017 should emit toolsupdated without listing tools first")
+    void shouldEmitToolsupdatedWithoutListingToolsFirst(Page page, TestServer server) {
+      page.navigate(server.EMPTY_PAGE);
+      int[] updates = {0};
+      page.webmcp().onToolsUpdated(() -> ++updates[0]);
+      page.evaluate("() => {\n" +
+          "      const modelContext = document.modelContext || navigator.modelContext;\n" +
+          "      modelContext.registerTool({ name: 'late', description: 'Registered later', async execute() {} });\n" +
+          "    }");
+      page.waitForCondition(() -> updates[0] == 1);
+      assertEquals(1, updates[0]);
+      List<WebMCPTool> tools = page.webmcp().tools();
+      assertEquals(1, tools.size());
+      assertPlainTool("late", "Registered later", tools.get(0));
+      page.evaluate("() => {\n" +
+          "      const modelContext = document.modelContext || navigator.modelContext;\n" +
+          "      modelContext.registerTool({ name: 'later', description: 'Registered after listing', async execute() {} });\n" +
+          "    }");
+      page.waitForCondition(() -> updates[0] == 2);
+      assertEquals(2, updates[0]);
+    }
+
+    @PlaywrightTest
+    @DisplayName("WM-018 should emit toolsupdated when a tool is removed")
+    void shouldEmitToolsupdatedWhenAToolIsRemoved(Page page, TestServer server) {
+      page.navigate(server.EMPTY_PAGE);
+      page.evaluate("async schema => {\n" +
+          "      const modelContext = document.modelContext || navigator.modelContext;\n" +
+          "      const controller = window.controller = new AbortController();\n" +
+          "      await modelContext.registerTool({\n" +
+          "        name: 'add',\n" +
+          "        description: 'Adds two numbers',\n" +
+          "        inputSchema: schema,\n" +
+          "        annotations: { readOnlyHint: true },\n" +
+          "        async execute() {},\n" +
+          "      }, { signal: controller.signal });\n" +
+          "    }", kAddSchema);
+      int[] updates = {0};
+      page.webmcp().onToolsUpdated(() -> ++updates[0]);
+      page.evaluate("() => window.controller.abort()");
+      page.waitForCondition(() -> updates[0] == 1);
+      assertEquals(1, updates[0]);
+      assertEquals(new ArrayList<>(), page.webmcp().tools());
+    }
+
+    @PlaywrightTest
+    @DisplayName("WM-019 should track tools registered again under the same name")
+    void shouldTrackToolsRegisteredAgainUnderTheSameName(Page page, TestServer server) {
+      page.navigate(server.EMPTY_PAGE);
+      int[] updates = {0};
+      page.webmcp().onToolsUpdated(() -> ++updates[0]);
+      page.evaluate("async () => {\n" +
+          "      const modelContext = document.modelContext || navigator.modelContext;\n" +
+          "      for (const description of ['First registration', 'Second registration']) {\n" +
+          "        const controller = new AbortController();\n" +
+          "        await modelContext.registerTool({ name: 'echo', description, async execute() {} }, { signal: controller.signal });\n" +
+          "        controller.abort();\n" +
+          "      }\n" +
+          "    }");
+      page.waitForCondition(() -> updates[0] == 4);
+      assertEquals(4, updates[0]);
+      assertEquals(new ArrayList<>(), page.webmcp().tools());
+    }
+
+    @PlaywrightTest
+    @DisplayName("WM-020 should reset tools on navigation without emitting toolsupdated")
+    void shouldResetToolsOnNavigationWithoutEmittingToolsupdated(Page page, TestServer server) {
+      serve(server, "/", registerScript(kAdd));
+      page.navigate(server.PREFIX + "/");
+      int[] updates = {0};
+      page.webmcp().onToolsUpdated(() -> ++updates[0]);
+      page.navigate(server.EMPTY_PAGE);
+      assertEquals(new ArrayList<>(), page.webmcp().tools());
+      assertEquals(0, updates[0]);
+    }
+
+    @PlaywrightTest
+    @DisplayName("WM-021 should scope events to same-origin frames")
+    void shouldScopeEventsToSameOriginFrames(Page page, TestServer server) {
+      shouldScopeEventsToFrames(page, server, false);
+    }
+
+    @PlaywrightTest
+    @DisplayName("WM-022 should scope events to cross-origin frames")
+    void shouldScopeEventsToCrossOriginFrames(Page page, TestServer server) {
+      shouldScopeEventsToFrames(page, server, true);
+    }
+
+    // Java: the loop declares tests with separate identifiers; both execute the same body.
+    private void shouldScopeEventsToFrames(Page page, TestServer server, boolean crossOrigin) {
+      int[] mainUpdates = {0};
+      int[] childUpdates = {0};
+      serve(server, "/", "<iframe allow=\"tools\" src=\"" +
+          (crossOrigin ? server.CROSS_PROCESS_PREFIX : server.PREFIX) + "/frame.html\"></iframe>");
+      serve(server, "/frame.html", "");
+      page.navigate(server.PREFIX + "/");
+      Frame childFrame = page.frames().get(1);
+      page.webmcp().onToolsUpdated(() -> ++mainUpdates[0]);
+      childFrame.webmcp().onToolsUpdated(() -> ++childUpdates[0]);
+      page.evaluate("() => {\n" +
+          "        const modelContext = document.modelContext || navigator.modelContext;\n" +
+          "        modelContext.registerTool({ name: 'add', description: 'Adds two numbers', async execute() {} });\n" +
+          "      }");
+      childFrame.evaluate("() => {\n" +
+          "        const modelContext = document.modelContext || navigator.modelContext;\n" +
+          "        modelContext.registerTool({ name: 'add', description: 'Adds in the child frame', async execute() {} });\n" +
+          "      }");
+      page.waitForCondition(() -> mainUpdates[0] == 1);
+      assertEquals(1, mainUpdates[0]);
+      page.waitForCondition(() -> childUpdates[0] == 1);
+      assertEquals(1, childUpdates[0]);
+      List<WebMCPTool> mainTools = page.webmcp().tools();
+      assertEquals(1, mainTools.size());
+      assertEquals("Adds two numbers", mainTools.get(0).description);
+      List<WebMCPTool> childTools = page.frames().get(1).webmcp().tools();
+      assertEquals(1, childTools.size());
+      assertEquals("Adds in the child frame", childTools.get(0).description);
+      page.locator("iframe").evaluate("iframe => iframe.remove()");
+      assertEquals(1, childUpdates[0]);
+      assertEquals(1, mainUpdates[0]);
+    }
+
+    @PlaywrightTest
+    @DisplayName("WM-023 should emit toolsupdated for declarative tools")
+    void shouldEmitToolsupdatedForDeclarativeTools(Page page, TestServer server) {
+      page.navigate(server.EMPTY_PAGE);
+      int[] updates = {0};
+      page.webmcp().onToolsUpdated(() -> ++updates[0]);
+      page.setContent("\n" +
+          "      <form toolname=\"subscribe\" tooldescription=\"Subscribes to the newsletter\">\n" +
+          "        <input name=\"email\" type=\"email\">\n" +
+          "        <button>Subscribe</button>\n" +
+          "      </form>\n" +
+          "    ");
+      page.waitForCondition(() -> updates[0] == 1);
+      assertEquals(1, updates[0]);
+      List<WebMCPTool> tools = page.webmcp().tools();
+      assertEquals(1, tools.size());
+      assertEquals("subscribe", tools.get(0).name);
+      assertEquals("Subscribes to the newsletter", tools.get(0).description);
+      Map<?, ?> inputSchema = (Map<?, ?>) tools.get(0).inputSchema;
+      assertEquals("object", inputSchema.get("type"));
+      assertEquals(mapOf("email", mapOf("type", "string")), inputSchema.get("properties"));
+    }
+
+    @PlaywrightTest
+    @DisplayName("WM-024 should emit toolsupdated when declarative tools are removed")
+    void shouldEmitToolsupdatedWhenDeclarativeToolsAreRemoved(Page page, TestServer server) {
+      serve(server, "/", "<form toolname=\"subscribe\" tooldescription=\"Subscribes to the newsletter\"><button>Subscribe</button></form>");
+      page.navigate(server.PREFIX + "/");
+      int[] updates = {0};
+      page.webmcp().onToolsUpdated(() -> ++updates[0]);
+      page.locator("form").evaluate("form => form.remove()");
+      page.waitForCondition(() -> updates[0] == 1);
+      assertEquals(1, updates[0]);
+      assertEquals(new ArrayList<>(), page.webmcp().tools());
+    }
+
+    @PlaywrightTest
+    @DisplayName("WM-026 should keep events in one frame when another frame removes its listener")
+    void shouldKeepEventsInOneFrameWhenAnotherFrameRemovesItsListener(Page page, TestServer server) {
+      serve(server, "/", "<iframe src=\"" + server.PREFIX + "/frame.html\"></iframe>");
+      serve(server, "/frame.html", "");
+      page.navigate(server.PREFIX + "/");
+      Frame childFrame = page.frames().get(1);
+      int[] childUpdates = {0};
+      Runnable onMainUpdated = () -> {};
+      page.webmcp().onToolsUpdated(onMainUpdated);
+      childFrame.webmcp().onToolsUpdated(() -> ++childUpdates[0]);
+      page.webmcp().offToolsUpdated(onMainUpdated);
+      childFrame.evaluate("() => {\n" +
+          "      const modelContext = document.modelContext || navigator.modelContext;\n" +
+          "      modelContext.registerTool({ name: 'add', description: 'Adds two numbers', async execute() {} });\n" +
+          "    }");
+      page.waitForCondition(() -> childUpdates[0] == 1);
+      assertEquals(1, childUpdates[0]);
+    }
+
+    @PlaywrightTest
+    @DisplayName("WM-027 should emit toolsupdated in a cross-origin frame attached after subscribing")
+    void shouldEmitToolsupdatedInACrossOriginFrameAttachedAfterSubscribing(Page page, TestServer server) {
+      serve(server, "/frame.html", "");
+      page.navigate(server.EMPTY_PAGE);
+      page.webmcp().onToolsUpdated(() -> {});
+      page.setContent("<iframe allow=\"tools\" src=\"" + server.CROSS_PROCESS_PREFIX + "/frame.html\"></iframe>");
+      Frame childFrame = page.frames().get(1);
+      int[] childUpdates = {0};
+      childFrame.webmcp().onToolsUpdated(() -> ++childUpdates[0]);
+      childFrame.evaluate("() => {\n" +
+          "      const modelContext = document.modelContext || navigator.modelContext;\n" +
+          "      modelContext.registerTool({ name: 'add', description: 'Adds two numbers', async execute() {} });\n" +
+          "    }");
+      page.waitForCondition(() -> childUpdates[0] == 1);
+      assertEquals(1, childUpdates[0]);
+    }
   }
 }

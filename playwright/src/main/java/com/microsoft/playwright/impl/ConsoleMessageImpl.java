@@ -88,7 +88,7 @@ public class ConsoleMessageImpl implements ConsoleMessage {
 
   @Override
   public List<JSHandle> args() {
-    return new ArrayList<JSHandle>(args);
+    return args == null ? new ArrayList<>() : new ArrayList<JSHandle>(args);
   }
 
   @Override

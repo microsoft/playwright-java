@@ -27,6 +27,7 @@ import com.microsoft.playwright.fixtures.TestServer;
 import org.junit.jupiter.api.DisplayName;
 
 import java.nio.file.Paths;
+import java.util.regex.Pattern;
 
 import static com.microsoft.playwright.fixtures.Utils.asset;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -120,16 +121,18 @@ public class TestPageAddScriptTag {
   void shouldThrowWhenAddedWithContentToTheCSPPage(Page page, TestServer server) {
     // Firefox fires onload for blocked script before it issues the CSP console error.
     page.navigate(server.PREFIX + "/csp.html");
-    assertThrows(PlaywrightException.class,
+    PlaywrightException error = assertThrows(PlaywrightException.class,
       () -> page.addScriptTag(new Page.AddScriptTagOptions().setContent("window[\"__injected\"] = 35;")));
+    assertTrue(Pattern.compile("Content[- ]Security[- ]Policy").matcher(error.getMessage()).find());
   }
 
   @PlaywrightTest
   @DisplayName("AT-011 should throw when added with URL to the CSP page")
   void shouldThrowWhenAddedWithURLToTheCSPPage(Page page, TestServer server) {
     page.navigate(server.PREFIX + "/csp.html");
-    assertThrows(PlaywrightException.class,
+    PlaywrightException error = assertThrows(PlaywrightException.class,
       () -> page.addScriptTag(new Page.AddScriptTagOptions().setUrl(server.CROSS_PROCESS_PREFIX + "/injectedfile.js")));
+    assertTrue(Pattern.compile("Content[- ]Security[- ]Policy").matcher(error.getMessage()).find());
   }
 
   @PlaywrightTest
@@ -140,5 +143,22 @@ public class TestPageAddScriptTag {
     PlaywrightException error = assertThrows(PlaywrightException.class,
       () -> page.addScriptTag(new Page.AddScriptTagOptions().setUrl(url)));
     assertTrue(error.getMessage().contains(url));
+  }
+
+  @PlaywrightTest
+  @DisplayName("AT-022 should ignore CSP errors caused by the added content")
+  void shouldIgnoreCSPErrorsCausedByTheAddedContent(Page page, TestServer server) {
+    server.setCSP("/empty.html", "connect-src 'none'");
+    page.navigate(server.EMPTY_PAGE);
+    page.addScriptTag(new Page.AddScriptTagOptions().setContent("fetch('/blocked').catch(() => {}); window['__injected'] = 35;"));
+    assertEquals(35, page.evaluate("() => window['__injected']"));
+  }
+
+  @PlaywrightTest
+  @DisplayName("AT-023 should not throw when the added content navigates the page")
+  void shouldNotThrowWhenTheAddedContentNavigatesThePage(Page page, TestServer server) {
+    page.navigate(server.EMPTY_PAGE);
+    page.addScriptTag(new Page.AddScriptTagOptions().setContent("location.href = '/title.html'"));
+    page.waitForURL("**/title.html");
   }
 }

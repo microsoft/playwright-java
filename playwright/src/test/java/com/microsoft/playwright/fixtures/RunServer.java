@@ -37,10 +37,16 @@ public final class RunServer implements PlaywrightServer {
     public Map<String, String> env;
     public String artifactsDir;
     public boolean unsafe;
+    public String host;
     public List<String> allowedHosts;
 
     public Options setAllowedHosts(List<String> allowedHosts) {
       this.allowedHosts = allowedHosts;
+      return this;
+    }
+
+    public Options setHost(String host) {
+      this.host = host;
       return this;
     }
 
@@ -101,6 +107,9 @@ public final class RunServer implements PlaywrightServer {
     }
     if (options.unsafe) {
       command.add("--unsafe");
+    }
+    if (options.host != null && !options.host.isEmpty()) {
+      command.add("--host=" + options.host);
     }
     if (options.allowedHosts != null) {
       command.add("--allowed-hosts=" + String.join(",", options.allowedHosts));

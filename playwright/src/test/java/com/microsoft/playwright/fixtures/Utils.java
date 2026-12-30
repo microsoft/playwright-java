@@ -45,6 +45,20 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * and the {@code asset} fixture. Meant to be statically imported.
  */
 public final class Utils {
+  public static final String kRegisterAnnotatedWebMCPTool = "\n" +
+      "  function registerAnnotatedTool(tool, hints) {\n" +
+      "    const chromiumVersion = +(navigator.userAgent.match(/Chrome\\/(\\d+)/)?.[1] ?? 0);\n" +
+      "    if (chromiumVersion < 162) {\n" +
+      "      const modelContext = document.modelContext || navigator.modelContext;\n" +
+      "      return modelContext.registerTool({ ...tool, annotations: { readOnlyHint: hints.readOnly, consequentialHint: hints.consequential, untrustedContentHint: hints.untrustedContent } });\n" +
+      "    }\n" +
+      "    const { name, execute, ...properties } = tool;\n" +
+      "    const annotations = {\n" +
+      "      effectHint: hints.consequential ? 'consequential' : hints.readOnly ? 'none' : 'unknown',\n" +
+      "      outputTrustHint: hints.untrustedContent ? 'untrusted' : 'unknown',\n" +
+      "    };\n" +
+      "    return toolManager.registerTool({ name, execute, naturalLanguageProperties: { inputSchema: { type: 'object' }, outputSchema: { type: 'object' }, ...properties, annotations } });\n" +
+      "  }\n";
   /** {@code kTargetClosedErrorMessage} of {@code tests/config/errors.ts}. */
   public static final String kTargetClosedErrorMessage = "Target page, context or browser has been closed";
 

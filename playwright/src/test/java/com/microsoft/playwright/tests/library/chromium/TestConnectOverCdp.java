@@ -265,6 +265,29 @@ public class TestConnectOverCdp {
   }
 
   @PlaywrightTest
+  @DisplayName("CD-061 should emit close event on CDPSessions when connectOverCDP disconnects")
+  void shouldEmitCloseEventOnCDPSessionsWhenConnectOverCDPDisconnects(BrowserType browserType) {
+    int port = findFreePort();
+    Browser browserServer = browserType.launch(remoteDebuggingPort(port));
+    try {
+      Browser cdpBrowser = browserType.connectOverCDP("http://127.0.0.1:" + port + "/");
+      BrowserContext context = cdpBrowser.contexts().get(0);
+      Page page = context.newPage();
+      CDPSession pageSession = context.newCDPSession(page);
+      CDPSession browserSession = cdpBrowser.newBrowserCDPSession();
+      List<CDPSession> pageClosed = new ArrayList<>();
+      List<CDPSession> browserClosed = new ArrayList<>();
+      pageSession.onClose(pageClosed::add);
+      browserSession.onClose(browserClosed::add);
+      cdpBrowser.close();
+      assertEquals(Collections.singletonList(pageSession), pageClosed);
+      assertEquals(Collections.singletonList(browserSession), browserClosed);
+    } finally {
+      browserServer.close();
+    }
+  }
+
+  @PlaywrightTest
   @DisplayName("CD-008 should connectOverCDP and manage downloads in default context")
   void shouldConnectOverCDPAndManageDownloadsInDefaultContext(BrowserType browserType, TestServer server, TestInfo testInfo) throws Exception {
     server.setRoute("/downloadWithFilename", (req, res) -> {
@@ -820,6 +843,47 @@ public class TestConnectOverCdp {
       page.getByRole(AriaRole.BUTTON).click(new Locator.ClickOptions().setTimeout(5000));
       assertThat(page.getByRole(AriaRole.BUTTON)).hasText("Clicked");
       browser.close();
+    } finally {
+      browserServer.close();
+    }
+  }
+
+  @PlaywrightTest
+  @DisplayName("CD-059 should not attribute a child frame request to the main frame when connecting to a busy page")
+  void shouldNotAttributeAChildFrameRequestToTheMainFrameWhenConnectingToABusyPage(BrowserType browserType, TestServer server) {
+    server.setRoute("/child.html", (req, res) -> {
+      res.setHeader("Content-Type", "text/html");
+      res.end("<button>child</button>");
+    });
+    int port = findFreePort();
+    Browser browserServer = browserType.launch(remoteDebuggingPort(port));
+    try {
+      Page hostPage = browserServer.newPage();
+      hostPage.navigate(server.EMPTY_PAGE);
+      hostPage.setContent("<button>main</button>");
+      // The page is busy while we connect, so the frame tree arrives late. The request
+      // for the iframe is reported by the browser process, before the frame tree.
+      hostPage.evaluate("() => {\n" +
+          "      const busy = ms => {\n" +
+          "        const start = performance.now();\n" +
+          "        while (performance.now() - start < ms) {}\n" +
+          "      };\n" +
+          "      setTimeout(() => {\n" +
+          "        busy(1500);\n" +
+          "        const iframe = document.createElement('iframe');\n" +
+          "        iframe.name = 'child';\n" +
+          "        iframe.src = '/child.html';\n" +
+          "        document.body.appendChild(iframe);\n" +
+          "        busy(500);\n" +
+          "      }, 0);\n" +
+          "    }");
+      Browser cdpBrowser = browserType.connectOverCDP("http://127.0.0.1:" + port + "/");
+      Page page = cdpBrowser.contexts().stream().flatMap(context -> context.pages().stream())
+          .filter(p -> p.url().equals(server.EMPTY_PAGE)).findFirst().get();
+      page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("main")).click(new Locator.ClickOptions().setTimeout(5000));
+      page.frameLocator("iframe").getByRole(AriaRole.BUTTON,
+          new com.microsoft.playwright.FrameLocator.GetByRoleOptions().setName("child")).click(new Locator.ClickOptions().setTimeout(5000));
+      cdpBrowser.close();
     } finally {
       browserServer.close();
     }

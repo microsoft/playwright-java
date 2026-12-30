@@ -20,12 +20,14 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserContext;
+import com.microsoft.playwright.BrowserType;
 import com.microsoft.playwright.CDPSession;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.CDPEvent;
 import com.microsoft.playwright.PlaywrightException;
 import com.microsoft.playwright.fixtures.BrowserName;
 import com.microsoft.playwright.fixtures.EnabledOnBrowser;
+import com.microsoft.playwright.fixtures.Env;
 import com.microsoft.playwright.fixtures.PlaywrightTest;
 import com.microsoft.playwright.fixtures.TestServer;
 import org.junit.jupiter.api.DisplayName;
@@ -210,5 +212,20 @@ public class TestSession {
     page.close();
 
     session.detach();
+  }
+
+  @PlaywrightTest
+  @DisplayName("CD-060 should emit close event for browser CDP session when browser closes")
+  void shouldEmitCloseEventForBrowserCDPSessionWhenBrowserCloses(BrowserType browserType) {
+    Browser browser = browserType.launch(Env.launchOptions());
+    try {
+      CDPSession session = browser.newBrowserCDPSession();
+      List<CDPSession> closed = new ArrayList<>();
+      session.onClose(closed::add);
+      browser.close();
+      assertEquals(java.util.Collections.singletonList(session), closed);
+    } finally {
+      browser.close();
+    }
   }
 }

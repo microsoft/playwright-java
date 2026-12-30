@@ -48,15 +48,13 @@ import static org.junit.jupiter.api.Assumptions.assumeFalse;
 public class TestBrowsercontextLocale {
   @PlaywrightTest
   @DisplayName("LC-001 should affect accept-language header @smoke")
-  void shouldAffectAcceptLanguageHeader(Browser browser, TestServer server, BrowserName browserName) throws Exception {
+  void shouldAffectAcceptLanguageHeader(Browser browser, TestServer server) throws Exception {
     BrowserContext context = browser.newContext(new Browser.NewContextOptions().setLocale("fr-CH"));
     Page page = context.newPage();
     CompletableFuture<TestServer.Request> requestFuture = server.waitForRequest("/empty.html");
     page.navigate(server.EMPTY_PAGE);
     TestServer.Request request = requestFuture.get();
-    // WebKit on macOS reduces the language in the same way as Safari.
-    String expected = browserName == BrowserName.WEBKIT && Env.isMac ? "fr-FR" : "fr-CH";
-    assertEquals(expected, request.headers.get("accept-language").substring(0, 5));
+    assertEquals("fr-CH", request.headers.get("accept-language").substring(0, 5));
     context.close();
   }
 
@@ -235,12 +233,7 @@ public class TestBrowsercontextLocale {
       assertEquals("locale:ru-RU", msg.text());
       assertEquals("languages:ru-RU", languages.text());
     }
-    // WebKit on macOS reduces the language in the same way as Safari.
-    if (browserName == BrowserName.WEBKIT && Env.isMac) {
-      assertEquals("ru", request.headers.get("accept-language"));
-    } else {
-      assertTrue(request.headers.get("accept-language").contains("ru-RU"));
-    }
+    assertTrue(request.headers.get("accept-language").contains("ru-RU"));
     context.close();
   }
 

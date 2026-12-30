@@ -129,6 +129,7 @@ public class PageImpl extends ChannelOwner implements Page {
 
     Map<String, String> mapping = new LinkedHashMap<>();
     mapping.put(Events.Page.CONSOLE, "console");
+    mapping.put(Events.Page.CONSOLE + ":omitArgs", "consoleText");
     mapping.put(Events.Page.DIALOG, "dialog");
     mapping.put(Events.Page.DIALOG_CLOSED, "dialogClosed");
     mapping.put(Events.Page.REQUEST, "request");
@@ -136,6 +137,7 @@ public class PageImpl extends ChannelOwner implements Page {
     mapping.put(Events.Page.REQUEST_FINISHED, "requestFinished");
     mapping.put(Events.Page.REQUEST_FAILED, "requestFailed");
     mapping.put(Events.Page.FILE_CHOOSER, "fileChooser");
+    mapping.put(Events.WebMCP.TOOLS_UPDATED, "webmcpToolsUpdated");
     setEventToSubscriptionMapping(mapping);
   }
 
@@ -200,6 +202,11 @@ public class PageImpl extends ChannelOwner implements Page {
       case "webSocket": {
         PageWebSocketEvent e = connection.protocolGson().fromJson(params, PageWebSocketEvent.class);
         emit(Events.Page.WEB_SOCKET, e.webSocket);
+        break;
+      }
+      case "webmcpToolsUpdated": {
+        PageWebmcpToolsUpdatedEvent e = connection.protocolGson().fromJson(params, PageWebmcpToolsUpdatedEvent.class);
+        e.frame.webmcp.emit(Events.WebMCP.TOOLS_UPDATED, null);
         break;
       }
       case "worker": {
@@ -1707,8 +1714,8 @@ public class PageImpl extends ChannelOwner implements Page {
   }
 
   @Override
-  public void onConsoleMessage(Consumer<ConsoleMessage> handler) {
-    on(Events.Page.CONSOLE, handler);
+  public void onConsoleMessage(Consumer<ConsoleMessage> handler, OnConsoleMessageOptions options) {
+    on(Events.Page.CONSOLE, handler, options != null && Boolean.TRUE.equals(options.omitArgs));
   }
 
   @Override

@@ -84,8 +84,43 @@ public interface BrowserContext extends AutoCloseable {
    * });
    * page.evaluate("() => console.log('hello', 5, { foo: 'bar' })");
    * }</pre>
+   *
+   * <p> If you do not need the arguments, receive the messages without argument handles. This uses less memory when there are
+   * many messages:
+   * <pre>{@code
+   * context.onConsoleMessage(
+   *     msg -> System.out.println(msg.type() + " " + msg.text()),
+   *     new BrowserContext.OnConsoleMessageOptions().setOmitArgs(true));
+   * }</pre>
    */
-  void onConsoleMessage(Consumer<ConsoleMessage> handler);
+  default void onConsoleMessage(Consumer<ConsoleMessage> handler) {
+    onConsoleMessage(handler, null);
+  }
+  /**
+   * Emitted when JavaScript within the page calls one of console API methods, e.g. {@code console.log} or {@code
+   * console.dir}.
+   *
+   * <p> The arguments passed into {@code console.log} and the page are available on the {@code ConsoleMessage} event handler
+   * argument.
+   *
+   * <p> <strong>Usage</strong>
+   * <pre>{@code
+   * context.onConsoleMessage(msg -> {
+   *   for (int i = 0; i < msg.args().size(); ++i)
+   *     System.out.println(i + ": " + msg.args().get(i).jsonValue());
+   * });
+   * page.evaluate("() => console.log('hello', 5, { foo: 'bar' })");
+   * }</pre>
+   *
+   * <p> If you do not need the arguments, receive the messages without argument handles. This uses less memory when there are
+   * many messages:
+   * <pre>{@code
+   * context.onConsoleMessage(
+   *     msg -> System.out.println(msg.type() + " " + msg.text()),
+   *     new BrowserContext.OnConsoleMessageOptions().setOmitArgs(true));
+   * }</pre>
+   */
+  void onConsoleMessage(Consumer<ConsoleMessage> handler, @Nullable OnConsoleMessageOptions options);
   /**
    * Removes handler that was previously added with {@link #onConsoleMessage onConsoleMessage(handler)}.
    */
@@ -275,6 +310,24 @@ public interface BrowserContext extends AutoCloseable {
    */
   void offResponse(Consumer<Response> handler);
 
+  class OnConsoleMessageOptions {
+    /**
+     * Whether to call this listener with messages that have empty {@link com.microsoft.playwright.ConsoleMessage#args
+     * ConsoleMessage.args()}. Argument handles are not created, unless another listener or {@link
+     * com.microsoft.playwright.Page#consoleMessages Page.consoleMessages()} needs them. Defaults to {@code false}.
+     */
+    public @Nullable Boolean omitArgs;
+
+    /**
+     * Whether to call this listener with messages that have empty {@link com.microsoft.playwright.ConsoleMessage#args
+     * ConsoleMessage.args()}. Argument handles are not created, unless another listener or {@link
+     * com.microsoft.playwright.Page#consoleMessages Page.consoleMessages()} needs them. Defaults to {@code false}.
+     */
+    public OnConsoleMessageOptions setOmitArgs(boolean omitArgs) {
+      this.omitArgs = omitArgs;
+      return this;
+    }
+  }
   class ClearCookiesOptions {
     /**
      * Only removes cookies with the given domain.

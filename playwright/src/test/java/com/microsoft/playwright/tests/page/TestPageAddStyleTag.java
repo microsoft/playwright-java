@@ -25,6 +25,7 @@ import com.microsoft.playwright.fixtures.TestServer;
 import org.junit.jupiter.api.DisplayName;
 
 import java.nio.file.Paths;
+import java.util.regex.Pattern;
 
 import static com.microsoft.playwright.fixtures.Utils.asset;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -91,15 +92,17 @@ public class TestPageAddStyleTag {
   @DisplayName("AT-019 should throw when added with content to the CSP page")
   void shouldThrowWhenAddedWithContentToTheCSPPage(Page page, TestServer server) {
     page.navigate(server.PREFIX + "/csp.html");
-    assertThrows(PlaywrightException.class,
+    PlaywrightException error = assertThrows(PlaywrightException.class,
       () -> page.addStyleTag(new Page.AddStyleTagOptions().setContent("body { background-color: green; }")));
+    assertTrue(Pattern.compile("Content[- ]Security[- ]Policy").matcher(error.getMessage()).find());
   }
 
   @PlaywrightTest
   @DisplayName("AT-020 should throw when added with URL to the CSP page")
   void shouldThrowWhenAddedWithURLToTheCSPPage(Page page, TestServer server) {
     page.navigate(server.PREFIX + "/csp.html");
-    assertThrows(PlaywrightException.class,
+    PlaywrightException error = assertThrows(PlaywrightException.class,
       () -> page.addStyleTag(new Page.AddStyleTagOptions().setUrl(server.CROSS_PROCESS_PREFIX + "/injectedstyle.css")));
+    assertTrue(Pattern.compile("Content[- ]Security[- ]Policy").matcher(error.getMessage()).find());
   }
 }

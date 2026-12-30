@@ -424,10 +424,12 @@ class TypeRef extends Element {
   readonly type: DocType | null;
   // The name of the class generated for the `Object` in this type.
   customType: string | null = null;
+  private readonly eventOptions: boolean;
 
-  constructor(parent: Element, type: DocType | null) {
+  constructor(parent: Element, type: DocType | null, eventOptions = false) {
     super(parent, '', parent.path);
     this.type = type;
+    this.eventOptions = eventOptions;
     if (type)
       this.createClassesAndEnums(type);
   }
@@ -457,7 +459,10 @@ class TypeRef extends Element {
     // The same type may be `Object` in several union values, for example Object|Array<Object>.
     if (this.customType)
       return;
-    if (this.parent instanceof Param && this.parent.name === 'options') {
+    if (this.eventOptions && this.parent instanceof Event) {
+      this.customType = 'On' + toTitle(this.parent.name) + 'Options';
+      (this.parent.parent as Interface).createNestedClass(this.customType, this, type);
+    } else if (this.parent instanceof Param && this.parent.name === 'options') {
       const method = this.parent.parent as Method;
       this.customType = toTitle(method.name) + toTitle(this.parent.name);
       (method.parent as Interface).createNestedClass(this.customType, this, type);
@@ -600,11 +605,15 @@ function registerTopLevelType(type: TypeDefinition) {
 class Event extends Element {
   private readonly member: DocMember;
   private readonly type: TypeRef;
+  private readonly options: TypeRef | undefined;
 
   constructor(parent: Interface, member: DocMember) {
     super(parent, member.name);
     this.member = member;
     this.type = new TypeRef(this, member.type);
+    const options = member.argsArray.find(arg => arg.name === 'options' && arg.type?.properties?.length);
+    if (options)
+      this.options = new TypeRef(this, options.type, true);
   }
 
   writeListenerMethods(output: string[], offset: string) {
@@ -612,7 +621,16 @@ class Event extends Element {
     const name = toTitle(this.name);
     const paramType = this.type.toJavaWithNullability();
     const listenerType = paramType === 'void' ? 'Runnable' : `Consumer<${paramType}>`;
-    output.push(`${offset}void on${name}(${listenerType} handler);`);
+    if (this.options) {
+      output.push(
+          `${offset}default void on${name}(${listenerType} handler) {`,
+          `${offset}  on${name}(handler, null);`,
+          `${offset}}`);
+      writeJavadoc(output, offset, memberComment(this.member));
+      output.push(`${offset}void on${name}(${listenerType} handler, @Nullable ${this.options.toJava()} options);`);
+    } else {
+      output.push(`${offset}void on${name}(${listenerType} handler);`);
+    }
     writeJavadoc(output, offset, `Removes handler that was previously added with {@link #on${name} on${name}(handler)}.`);
     output.push(`${offset}void off${name}(${listenerType} handler);`);
   }

@@ -18,6 +18,7 @@
 package com.microsoft.playwright.tests.page;
 
 import com.microsoft.playwright.Browser;
+import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.ConsoleMessage;
 import com.microsoft.playwright.Frame;
 import com.microsoft.playwright.JSHandle;
@@ -104,6 +105,50 @@ public class TestWorkers {
     assertEquals("1", message.text());
     // Firefox's juggler had an issue that reported worker blob urls as frame urls.
     assertFalse(page.url().contains("blob"));
+  }
+
+  @PlaywrightTest
+  @DisplayName("WO-033 should report worker console text on page and context")
+  void shouldReportWorkerConsoleTextOnPageAndContext(Page page, BrowserName browserName, Browser browser) {
+    assumeFalse(browserName == BrowserName.CHROMIUM && browserMajorVersion(browser) < 143, "needs workerScriptLoaded event");
+    Worker worker = page.waitForWorker(() ->
+        page.evaluate("() => new Worker(URL.createObjectURL(new Blob(['42'], { type: 'application/javascript' })))"));
+    ConsoleMessage[] pageMessage = {null};
+    ConsoleMessage[] contextMessage = {null};
+    page.onConsoleMessage(new Consumer<ConsoleMessage>() {
+      @Override
+      public void accept(ConsoleMessage message) {
+        page.offConsoleMessage(this);
+        pageMessage[0] = message;
+      }
+    }, new Page.OnConsoleMessageOptions().setOmitArgs(true));
+    page.context().onConsoleMessage(new Consumer<ConsoleMessage>() {
+      @Override
+      public void accept(ConsoleMessage message) {
+        page.context().offConsoleMessage(this);
+        contextMessage[0] = message;
+      }
+    }, new BrowserContext.OnConsoleMessageOptions().setOmitArgs(true));
+    worker.evaluate("() => console.log('worker message', { foo: 'bar' })");
+    assertEquals(contextMessage[0], pageMessage[0]);
+    assertTrue(pageMessage[0].text().contains("worker message"));
+    assertEquals(page, pageMessage[0].page());
+    assertEquals(worker, pageMessage[0].worker());
+    assertEquals(Collections.emptyList(), pageMessage[0].args());
+  }
+
+  @PlaywrightTest
+  @DisplayName("WO-034 should keep reporting worker console logs after another listener is removed")
+  void shouldKeepReportingWorkerConsoleLogsAfterAnotherListenerIsRemoved(Page page, BrowserName browserName, Browser browser) {
+    assumeFalse(browserName == BrowserName.CHROMIUM && browserMajorVersion(browser) < 143, "needs workerScriptLoaded event");
+    Worker worker = page.waitForWorker(() ->
+        page.evaluate("() => new Worker(URL.createObjectURL(new Blob(['42'], { type: 'application/javascript' })))"));
+    List<String> messages = new ArrayList<>();
+    worker.onConsole(message -> messages.add(message.text()));
+    worker.waitForConsoleMessage(() -> worker.evaluate("() => console.log('first')"));
+    worker.evaluate("() => console.log('second')");
+    page.waitForCondition(() -> messages.equals(Arrays.asList("first", "second")));
+    assertEquals(Arrays.asList("first", "second"), messages);
   }
 
   @PlaywrightTest
