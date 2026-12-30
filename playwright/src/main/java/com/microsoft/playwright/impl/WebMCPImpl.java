@@ -21,18 +21,54 @@ import com.microsoft.playwright.impl.protocol.*;
 import com.microsoft.playwright.WebMCP;
 import com.microsoft.playwright.options.WebMCPTool;
 
+import java.util.AbstractMap.SimpleEntry;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Consumer;
 
 import static com.microsoft.playwright.impl.Serialization.deserialize;
 import static com.microsoft.playwright.impl.Serialization.gson;
 import static com.microsoft.playwright.impl.Serialization.serializeArgument;
 
-class WebMCPImpl implements WebMCP {
+class WebMCPImpl extends EventEmitter implements WebMCP {
   private final FrameImpl frame;
 
   WebMCPImpl(FrameImpl frame) {
     this.frame = frame;
+  }
+
+  // java: upstream aliases on to addListener in the EventEmitter constructor.
+  @Override
+  void on(String event, Consumer<?> listener) {
+    addListener(event, listener);
+  }
+
+  @Override
+  void addListener(String event, Consumer<?> listener) {
+    super.addListener(event, listener);
+    updateSubscription(event);
+  }
+
+  @Override
+  void prependListener(String event, Consumer<?> listener) {
+    super.prependListener(event, listener);
+    updateSubscription(event);
+  }
+
+  @Override
+  void removeListener(String event, Consumer<?> listener) {
+    super.removeListener(event, listener);
+    updateSubscription(event);
+  }
+
+  private void updateSubscription(String event) {
+    if (!Events.WebMCP.TOOLS_UPDATED.equals(event)) {
+      return;
+    }
+    PageImpl page = frame.page;
+    page.updateSubscription(event, page.frames().stream().anyMatch(f ->
+        ((FrameImpl) f).webmcp.listenerCount(event) > 0));
   }
 
   @Override
@@ -49,5 +85,25 @@ class WebMCPImpl implements WebMCP {
     params.input = serializeArgument(input);
     FrameWebmcpCallToolResult result = frame.channel.webmcpCallTool(params, frame.timeout(options == null ? null : options.timeout));
     return deserialize(result.result);
+  }
+
+  // java: Runnable handlers are registered as Consumers of the event's absent argument.
+  private final List<SimpleEntry<Runnable, Consumer<Object>>> toolsUpdatedListeners = new ArrayList<>();
+
+  @Override
+  public void onToolsUpdated(Runnable handler) {
+    Consumer<Object> listener = unused -> handler.run();
+    toolsUpdatedListeners.add(new SimpleEntry<>(handler, listener));
+    on(Events.WebMCP.TOOLS_UPDATED, listener);
+  }
+
+  @Override
+  public void offToolsUpdated(Runnable handler) {
+    for (int i = 0; i < toolsUpdatedListeners.size(); i++) {
+      if (toolsUpdatedListeners.get(i).getKey() == handler) {
+        off(Events.WebMCP.TOOLS_UPDATED, toolsUpdatedListeners.remove(i).getValue());
+        return;
+      }
+    }
   }
 }

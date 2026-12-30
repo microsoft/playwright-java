@@ -22,6 +22,9 @@ import com.microsoft.playwright.PlaywrightException;
 import com.microsoft.playwright.fixtures.Fixme;
 import com.microsoft.playwright.fixtures.PlaywrightTest;
 import com.microsoft.playwright.fixtures.TestServer;
+import com.microsoft.playwright.fixtures.BrowserName;
+import com.microsoft.playwright.fixtures.DisabledOnBrowser;
+import com.microsoft.playwright.options.AriaRole;
 import com.microsoft.playwright.options.AriaSnapshotMode;
 import com.microsoft.playwright.options.WaitUntilState;
 import org.junit.jupiter.api.DisplayName;
@@ -891,6 +894,46 @@ public class TestPageAriaSnapshotAi {
   }
 
   @PlaywrightTest
+  @DisplayName("AR-181 should snapshot a lazy iframe before and after it loads")
+  void shouldSnapshotALazyIframeBeforeAndAfterItLoads(Page page, TestServer server) {
+    server.setRoute("/lazy-iframe.html", (req, res) -> {
+      res.setHeader("Content-Type", "text/html");
+      res.end("<h1>Title</h1><div style=\"height: 9000px\"></div><iframe loading=\"lazy\" src=\"/iframe-content.html\"></iframe>");
+    });
+    server.setRoute("/iframe-content.html", (req, res) -> {
+      res.setHeader("Content-Type", "text/html");
+      res.end("<button>Inside frame</button>");
+    });
+    page.navigate(server.PREFIX + "/lazy-iframe.html");
+    // Child frame timeouts return a partial snapshot, so disable the timeout to catch the wait.
+    String snapshot = snapshotForAI(page, new Page.AriaSnapshotOptions().setTimeout(0));
+    assertTrue(snapshot.contains("heading \"Title\""));
+    assertTrue(snapshot.contains("- iframe"));
+    assertFalse(snapshot.contains("Inside frame"));
+    page.locator("iframe").scrollIntoViewIfNeeded();
+    assertThat(page.frameLocator("iframe").getByRole(AriaRole.BUTTON)).hasText("Inside frame");
+    assertTrue(snapshotForAI(page).contains("button \"Inside frame\""));
+  }
+
+  @PlaywrightTest
+  @DisplayName("AR-182 should wait for an iframe that is still loading")
+  @DisabledOnBrowser(value = BrowserName.FIREFOX, reason = "fixme: Firefox has an execution context in the initial empty document, so the snapshot does not wait")
+  void shouldWaitForAnIframeThatIsStillLoading(Page page, TestServer server) {
+    server.setRoute("/slow-iframe.html", (req, res) -> {
+      res.setHeader("Content-Type", "text/html");
+      Thread.sleep(1000);
+      res.end("<button>Inside frame</button>");
+    });
+    page.navigate(server.EMPTY_PAGE);
+    page.waitForRequest("**/slow-iframe.html", () -> page.evaluate("() => {\n" +
+        "      const iframe = document.createElement('iframe');\n" +
+        "      iframe.src = '/slow-iframe.html';\n" +
+        "      document.body.appendChild(iframe);\n" +
+        "    }"));
+    assertTrue(snapshotForAI(page).contains("button \"Inside frame\""));
+  }
+
+  @PlaywrightTest
   @DisplayName("AR-081 should support many properties on iframes")
   void shouldSupportManyPropertiesOnIframes(Page page) {
     page.setContent("\n" +
@@ -1220,5 +1263,31 @@ public class TestPageAriaSnapshotAi {
         "  ");
     assertFalse(snapshot.contains("Hidden"));
     assertFalse(snapshot.contains("None"));
+  }
+
+  @PlaywrightTest
+  @DisplayName("AR-183 should respect depth limit across iframe boundaries")
+  void shouldRespectDepthLimitAcrossIframeBoundaries(Page page) {
+    page.setContent("\n" +
+        "    <nav>\n" +
+        "      <iframe srcdoc=\"<h3><a href='https://example.com'>Title</a></h3>\">Your browser does not support iframes.</iframe>\n" +
+        "    </nav>\n" +
+        "  ");
+    String depth1 = snapshotForAI(page, new Page.AriaSnapshotOptions().setDepth(1));
+    expectToContainYaml(depth1, "\n" +
+        "    - navigation [ref=e2]:\n" +
+        "      - iframe [ref=e3]\n" +
+        "  ");
+    assertFalse(depth1.contains("Your browser does not support iframes"));
+    assertFalse(depth1.contains("baseURI"));
+    assertFalse(depth1.contains("heading"));
+    String depth2 = snapshotForAI(page, new Page.AriaSnapshotOptions().setDepth(2));
+    expectToContainYaml(depth2, "\n" +
+        "    - navigation [ref=e2]:\n" +
+        "      - iframe [ref=e3]:\n" +
+        "        - /baseURI: about:blank\n" +
+        "        - heading \"Title\" [level=3] [ref=f1e2]\n" +
+        "  ");
+    assertFalse(depth2.contains("link"));
   }
 }

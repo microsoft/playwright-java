@@ -34,8 +34,12 @@ import com.microsoft.playwright.fixtures.TestServer;
 import com.microsoft.playwright.options.WebErrorLocation;
 import org.junit.jupiter.api.DisplayName;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Supplier;
 
+import static com.microsoft.playwright.fixtures.Utils.mapOf;
+import static java.util.Collections.emptyList;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -51,6 +55,18 @@ public class TestBrowsercontextEvents {
       // The assertion below reports the last value.
     }
     assertEquals(expected, value.get());
+  }
+
+  @PlaywrightTest
+  @DisplayName("BC-090 should omit context console arguments with a regular page listener")
+  void shouldOmitContextConsoleArgumentsWithARegularPageListener(BrowserContext context, Page page) {
+    List<ConsoleMessage> textMessages = new ArrayList<>();
+    context.onConsoleMessage(textMessages::add, new BrowserContext.OnConsoleMessageOptions().setOmitArgs(true));
+    ConsoleMessage message = page.waitForConsoleMessage(() -> page.evaluate("() => console.log({ foo: 'bar' })"));
+    assertEquals(1, textMessages.size());
+    assertEquals(message.text(), textMessages.get(0).text());
+    assertEquals(emptyList(), textMessages.get(0).args());
+    assertEquals(mapOf("foo", "bar"), message.args().get(0).jsonValue());
   }
 
   @PlaywrightTest

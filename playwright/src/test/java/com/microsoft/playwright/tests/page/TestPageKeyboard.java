@@ -987,4 +987,22 @@ public class TestPageKeyboard {
     assertThat(dialog).hasJSProperty("open", false);
     assertThat(widget).not().isVisible();
   }
+
+  @PlaywrightTest
+  @DisplayName("KB-054 should reject an unknown shortcut key without sending events")
+  void shouldRejectAnUnknownShortcutKeyWithoutSendingEvents(Page page) {
+    page.setContent("<input>");
+    page.locator("input").focus();
+    JSHandle events = page.evaluateHandle("() => {\n" +
+        "    const events = [];\n" +
+        "    for (const type of ['keydown', 'keypress', 'keyup'])\n" +
+        "      document.addEventListener(type, () => events.push(type));\n" +
+        "    return events;\n" +
+        "  }");
+    PlaywrightException error = assertThrows(PlaywrightException.class, () -> page.keyboard().press("Shift+NotARealKey"));
+    assertTrue(error.getMessage().contains("Unknown key: \"NotARealKey\""));
+    assertEquals(java.util.Collections.emptyList(), events.jsonValue());
+    page.keyboard().press("KeyA");
+    assertThat(page.locator("input")).hasValue("a");
+  }
 }

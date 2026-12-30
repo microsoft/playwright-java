@@ -1509,8 +1509,8 @@ public class TestBrowsertypeConnect {
   }
 
   @PlaywrightTest
-  @DisplayName("BT-108 run-server should accept only the Host headers from --allowed-hosts")
-  void runServerShouldAcceptOnlyTheHostHeadersFromAllowedHosts(Connect connect, ChildProcessFactory childProcess) {
+  @DisplayName("BT-108 run-server should accept the Host headers from --allowed-hosts")
+  void runServerShouldAcceptTheHostHeadersFromAllowedHosts(Connect connect, ChildProcessFactory childProcess) {
     RunServer server = new RunServer();
     server.start(childProcess, new RunServer.Options().setAllowedHosts(asList("playwright:3000", "pw.example.com")));
     for (String host : asList("playwright:3000", "pw.example.com")) {
@@ -1522,9 +1522,58 @@ public class TestBrowsertypeConnect {
     PlaywrightException hostError = assertThrows(PlaywrightException.class,
       () -> connect.connect(server.wsEndpoint(), new BrowserType.ConnectOptions().setHeaders(headers("Host", "other:3000"))));
     assertTrue(hostError.getMessage().contains("403 Forbidden"));
-    // The list replaces the default one.
-    PlaywrightException defaultHostError = assertThrows(PlaywrightException.class, () -> connect.connect(server.wsEndpoint()));
-    assertTrue(defaultHostError.getMessage().contains("403 Forbidden"));
+    assertTrue(hostError.getMessage().contains("Host \"other:3000\" is not allowed. To allow it, add \"other\" to --allowed-hosts."));
+    // The list adds to the default one.
+    Browser browser = connect.connect(server.wsEndpoint());
+    browser.close();
+    server.close();
+  }
+
+  @Nested
+  @ParameterizedClass
+  @ValueSource(strings = {"localhost", "0.0.0.0"})
+  class RunServerHosts {
+    @Parameter
+    String host;
+
+    @PlaywrightTest
+    @DisplayName("BT-115 run-server should refuse web pages on ${host}")
+    void runServerShouldRefuseWebPagesOnHost(Page page, TestServer server, ChildProcessFactory childProcess) {
+      RunServer runServer = new RunServer();
+      runServer.start(childProcess, new RunServer.Options().setHost(host).setAllowedHosts(asList("*")));
+      page.navigate(server.EMPTY_PAGE);
+      Object result = page.evaluate("url => new Promise(f => {\n" +
+          "      const ws = new window.WebSocket(url);\n" +
+          "      ws.onopen = () => f('open');\n" +
+          "      ws.onerror = () => f('error');\n" +
+          "    })", runServer.wsEndpoint().replace("0.0.0.0", "127.0.0.1"));
+      assertEquals("error", result);
+      runServer.close();
+    }
+  }
+
+  @PlaywrightTest
+  @DisplayName("BT-116 run-server should accept any Host header on all interfaces")
+  void runServerShouldAcceptAnyHostHeaderOnAllInterfaces(Connect connect, ChildProcessFactory childProcess) {
+    RunServer server = new RunServer();
+    server.start(childProcess, new RunServer.Options().setHost("0.0.0.0"));
+    String wsEndpoint = server.wsEndpoint().replace("0.0.0.0", "127.0.0.1");
+    Browser browser = connect.connect(wsEndpoint, new BrowserType.ConnectOptions().setHeaders(headers("Host", "playwright:3000")));
+    browser.close();
+    server.close();
+  }
+
+  @PlaywrightTest
+  @DisplayName("BT-117 run-server should refuse all kinds of web page origins")
+  void runServerShouldRefuseAllKindsOfWebPageOrigins(Connect connect, ChildProcessFactory childProcess) {
+    RunServer server = new RunServer();
+    server.start(childProcess);
+    for (String origin : asList("http://evil.com", "http://localhost:3000", "null", "file://", "chrome-extension://abcdefgh", "vscode-webview://abcdefgh")) {
+      PlaywrightException error = assertThrows(PlaywrightException.class,
+          () -> connect.connect(server.wsEndpoint(), new BrowserType.ConnectOptions().setHeaders(headers("Origin", origin))));
+      assertTrue(error.getMessage().contains("403 Forbidden"));
+      assertTrue(error.getMessage().contains("Web pages from \"" + origin + "\" are not allowed."));
+    }
     server.close();
   }
 
@@ -1712,5 +1761,69 @@ public class TestBrowsertypeConnect {
       return i;
     }
     return -1;
+  }
+
+  @PlaywrightTest
+  @DisplayName("BT-112 should strip access-key headers case-insensitively on redirect")
+  void shouldStripAccessKeyHeadersCaseInsensitivelyOnRedirect(Connect connect, TestServer server) throws Exception {
+    CompletableFuture<TestServer.UpgradeActions> upgradePromise = server.waitForUpgrade();
+    CompletableFuture<TestServer.Request> requestPromise = new CompletableFuture<>();
+    server.onceWebSocketConnection((ws, req) -> {
+      requestPromise.complete(req);
+      ws.close();
+    });
+    // Java: the server answers the upgrade while synchronous connect pumps the driver.
+    CompletableFuture<Void> redirect = upgradePromise.thenAccept(actions -> {
+      actions.socket.write("HTTP/1.1 302 Found\r\nLocation: ws://localhost:" + server.PORT + "/ws\r\nContent-Length: 0\r\n\r\n");
+      actions.socket.end();
+    });
+    PlaywrightException error = assertThrows(PlaywrightException.class, () ->
+        connect.connect("ws://localhost:" + server.PORT + "/ws-redirect",
+            new BrowserType.ConnectOptions().setHeaders(headers("X-Access-Key", "secret", "Authorization", "Bearer token", "X-Custom", "keep"))));
+    redirect.get();
+    if (!requestPromise.isDone()) {
+      throw error;
+    }
+    TestServer.Request request = requestPromise.get();
+    assertNull(request.headers.get("x-access-key"));
+    assertNull(request.headers.get("authorization"));
+    assertEquals("keep", request.headers.get("x-custom"));
+  }
+
+  @PlaywrightTest
+  @DisplayName("BT-113 should resolve relative Location header on redirect")
+  void shouldResolveRelativeLocationHeaderOnRedirect(Connect connect, TestServer server) throws Exception {
+    CompletableFuture<TestServer.UpgradeActions> upgradePromise = server.waitForUpgrade();
+    CompletableFuture<TestServer.Request> requestPromise = new CompletableFuture<>();
+    server.onceWebSocketConnection((ws, req) -> {
+      requestPromise.complete(req);
+      ws.close();
+    });
+    CompletableFuture<Void> redirect = upgradePromise.thenAccept(actions -> {
+      actions.socket.write("HTTP/1.1 302 Found\r\nLocation: /ws\r\nContent-Length: 0\r\n\r\n");
+      actions.socket.end();
+    });
+    PlaywrightException error = assertThrows(PlaywrightException.class,
+        () -> connect.connect("ws://localhost:" + server.PORT + "/ws-redirect"));
+    redirect.get();
+    if (!requestPromise.isDone()) {
+      throw error;
+    }
+    TestServer.Request request = requestPromise.get();
+    assertEquals("/ws", request.url);
+  }
+
+  @PlaywrightTest
+  @DisplayName("BT-114 should report HTTP error on redirect without Location header")
+  void shouldReportHTTPErrorOnRedirectWithoutLocationHeader(Connect connect, TestServer server) throws Exception {
+    CompletableFuture<TestServer.UpgradeActions> upgradePromise = server.waitForUpgrade();
+    CompletableFuture<Void> redirect = upgradePromise.thenAccept(actions -> {
+      actions.socket.write("HTTP/1.1 302 Found\r\nContent-Length: 0\r\n\r\n");
+      actions.socket.end();
+    });
+    PlaywrightException error = assertThrows(PlaywrightException.class,
+        () -> connect.connect("ws://localhost:" + server.PORT + "/ws-redirect"));
+    redirect.get();
+    assertTrue(error.getMessage().contains("302 Found"));
   }
 }

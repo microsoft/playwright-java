@@ -27,13 +27,30 @@ import java.util.*;
  * <p> Instances are accessed through {@link com.microsoft.playwright.Frame#webmcp Frame.webmcp()}. {@link
  * com.microsoft.playwright.Page#webmcp Page.webmcp()} is the instance of the main frame.
  *
- * <p> <strong>NOTE:</strong> WebMCP is an experimental browser feature. Chromium enables it with the {@code --enable-features=WebMCP} launch
+ * <p> <strong>NOTE:</strong> WebMCP is an experimental browser feature. Chromium enables it with the {@code --enable-features=WebMCP,WebMCPv2} launch
  * argument, Firefox with the {@code dom.modelcontext.enabled} and {@code dom.modelcontext.testing.enabled} preferences.
  * WebKit does not implement it.
  *
  * <p> Tool names, descriptions, input schemas and results are provided by the page, so treat them as untrusted input.
  */
 public interface WebMCP {
+
+  /**
+   * Fired when the frame registers or unregisters tools, including declarative tools. Use {@link
+   * com.microsoft.playwright.WebMCP#tools WebMCP.tools()} to read the current list of tools. Navigation and frame detachment
+   * reset the frame's tools without firing this event.
+   *
+   * <p> {@link com.microsoft.playwright.Page#webmcp Page.webmcp()} reports the main frame's tools only. Listen on a child
+   * frame's {@link com.microsoft.playwright.Frame#webmcp Frame.webmcp()} for its tools.
+   *
+   * <p> <strong>NOTE:</strong> WebMCP events are currently supported only in Chromium with WebMCP enabled.
+   */
+  void onToolsUpdated(Runnable handler);
+  /**
+   * Removes handler that was previously added with {@link #onToolsUpdated onToolsUpdated(handler)}.
+   */
+  void offToolsUpdated(Runnable handler);
+
   class CallToolOptions {
     /**
      * Maximum time in milliseconds. Defaults to {@code 30000} (30 seconds). Pass {@code 0} to disable timeout. The default

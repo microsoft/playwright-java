@@ -104,6 +104,10 @@ final class Events {
     static final String FRAME_SENT = "framesent";
   }
 
+  static final class WebMCP {
+    static final String TOOLS_UPDATED = "toolsupdated";
+  }
+
   static final class Worker {
     static final String CLOSE = "close";
     static final String CONSOLE = "console";

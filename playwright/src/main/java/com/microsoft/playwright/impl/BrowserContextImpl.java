@@ -132,6 +132,7 @@ public class BrowserContextImpl extends ChannelOwner implements BrowserContext {
 
     Map<String, String> mapping = new LinkedHashMap<>();
     mapping.put(Events.BrowserContext.CONSOLE, "console");
+    mapping.put(Events.BrowserContext.CONSOLE + ":omitArgs", "consoleText");
     mapping.put(Events.BrowserContext.DIALOG, "dialog");
     mapping.put(Events.BrowserContext.DIALOG_CLOSED, "dialogClosed");
     mapping.put(Events.BrowserContext.REQUEST, "request");
@@ -181,22 +182,29 @@ public class BrowserContextImpl extends ChannelOwner implements BrowserContext {
         WorkerImpl worker = e.worker;
         PageImpl page = e.page;
         ConsoleMessageImpl consoleMessage = new ConsoleMessageImpl(e);
+        // java: copy the generated event before clearing its arguments.
+        BrowserContextConsoleEvent withoutArgs = connection.protocolGson().fromJson(params, BrowserContextConsoleEvent.class);
+        withoutArgs.args = null;
+        ConsoleMessageImpl messageWithoutArgs = new ConsoleMessageImpl(withoutArgs);
+        java.util.function.Function<Boolean, List<ConsoleMessageImpl>> argsFor = omitArgs ->
+            omitArgs ? Collections.singletonList(messageWithoutArgs) :
+                e.args == null ? null : Collections.singletonList(consoleMessage);
         if (worker != null) {
-          worker.emit(Events.Worker.CONSOLE, consoleMessage);
+          worker.emitFor(Events.Worker.CONSOLE, argsFor);
         }
         if (page != null) {
-          page.emit(Events.Page.CONSOLE, consoleMessage);
+          page.emitFor(Events.Page.CONSOLE, argsFor);
         }
         if (worker != null && serviceWorkers.contains(worker)) {
           String scope = serviceWorkerScope(worker);
           // java: a copy, a listener that closes a page would modify the set while it is iterated.
           for (PageImpl p : new ArrayList<>(pages)) {
             if (scope != null && p.url().startsWith(scope)) {
-              p.emit(Events.Page.CONSOLE, consoleMessage);
+              p.emitFor(Events.Page.CONSOLE, argsFor);
             }
           }
         }
-        emit(Events.BrowserContext.CONSOLE, consoleMessage);
+        emitFor(Events.BrowserContext.CONSOLE, argsFor);
         break;
       }
       case "pageError": {
@@ -1118,8 +1126,8 @@ public class BrowserContextImpl extends ChannelOwner implements BrowserContext {
   }
 
   @Override
-  public void onConsoleMessage(Consumer<ConsoleMessage> handler) {
-    on(Events.BrowserContext.CONSOLE, handler);
+  public void onConsoleMessage(Consumer<ConsoleMessage> handler, OnConsoleMessageOptions options) {
+    on(Events.BrowserContext.CONSOLE, handler, options != null && Boolean.TRUE.equals(options.omitArgs));
   }
 
   @Override

@@ -877,6 +877,61 @@ public class TestBrowsercontextStorageState {
   }
 
   @PlaywrightTest
+  @DisplayName("ST-035 should round-trip cyclic and shared references in IndexedDB")
+  void shouldRoundTripCyclicAndSharedReferencesInIndexedDB(Page page, TestServer server, ContextFactory contextFactory, TestInfo testInfo) {
+    page.navigate(server.EMPTY_PAGE);
+    page.evaluate("() => new Promise((resolve, reject) => {\n" +
+        "    const request = indexedDB.open('references', 1);\n" +
+        "    request.onupgradeneeded = () => request.result.createObjectStore('store');\n" +
+        "    request.onerror = () => reject(request.error);\n" +
+        "    request.onsuccess = () => {\n" +
+        "      const db = request.result;\n" +
+        "      const transaction = db.transaction('store', 'readwrite');\n" +
+        "      const store = transaction.objectStore('store');\n" +
+        "      const object = { name: 'object' };\n" +
+        "      object.self = object;\n" +
+        "      const array = ['array'];\n" +
+        "      array.push(array);\n" +
+        "      const child = { name: 'child' };\n" +
+        "      store.put(object, 'object');\n" +
+        "      store.put(array, 'array');\n" +
+        "      store.put({ first: child, second: child }, 'shared');\n" +
+        "      transaction.oncomplete = () => {\n" +
+        "        db.close();\n" +
+        "        resolve();\n" +
+        "      };\n" +
+        "      transaction.onerror = () => reject(transaction.error);\n" +
+        "    };\n" +
+        "  })");
+    Path path = testInfo.outputPath("storage-state.json");
+    page.context().storageState(new BrowserContext.StorageStateOptions().setIndexedDB(true).setPath(path));
+    BrowserContext context = contextFactory.newContext(new Browser.NewContextOptions().setStorageStatePath(path));
+    Page restoredPage = context.newPage();
+    restoredPage.navigate(server.EMPTY_PAGE);
+    Object result = restoredPage.evaluate("async () => {\n" +
+        "    const db = await new Promise((resolve, reject) => {\n" +
+        "      const request = indexedDB.open('references', 1);\n" +
+        "      request.onerror = () => reject(request.error);\n" +
+        "      request.onsuccess = () => resolve(request.result);\n" +
+        "    });\n" +
+        "    const transaction = db.transaction('store', 'readonly');\n" +
+        "    const store = transaction.objectStore('store');\n" +
+        "    transaction.oncomplete = () => db.close();\n" +
+        "    const [object, array, shared] = await Promise.all(['object', 'array', 'shared'].map(key => new Promise((resolve, reject) => {\n" +
+        "      const request = store.get(key);\n" +
+        "      request.onsuccess = () => resolve(request.result);\n" +
+        "      request.onerror = () => reject(request.error);\n" +
+        "    })));\n" +
+        "    return {\n" +
+        "      object: object.name === 'object' && object.self === object,\n" +
+        "      array: array[0] === 'array' && array[1] === array,\n" +
+        "      shared: shared.first.name === 'child' && shared.first === shared.second,\n" +
+        "    };\n" +
+        "  }");
+    assertEquals(mapOf("object", true, "array", true, "shared", true), result);
+  }
+
+  @PlaywrightTest
   @DisplayName("ST-033 should read IndexedDB values in the encoding of older versions")
   void shouldReadIndexedDBValuesInTheEncodingOfOlderVersions(ContextFactory contextFactory, TestServer server) {
     String storageState = js("{\n" +

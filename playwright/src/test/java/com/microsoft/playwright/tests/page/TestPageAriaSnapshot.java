@@ -1012,4 +1012,24 @@ public class TestPageAriaSnapshot {
       "        - option \"Large\"\n" +
       "  ");
   }
+
+  @PlaywrightTest
+  @DisplayName("AR-187 should respect aria-owns inside shadow dom")
+  void shouldRespectAriaOwnsInsideShadowDom(Page page) {
+    page.setContent("\n" +
+        "    <div id=\"host\"></div>\n" +
+        "    <p id=\"p\">Light</p>\n" +
+        "    <script>\n" +
+        "      const s = document.getElementById('host').attachShadow({ mode: 'open' });\n" +
+        "      s.innerHTML = '<a href=\"about:blank\" aria-owns=\"p\">Link</a><p id=\"p\">Owned</p>';\n" +
+        "    </script>\n" +
+        "  ");
+    checkAndMatchSnapshot(page.locator("body"), "\n" +
+        "    - link \"Link Owned\":\n" +
+        "      - /url: about:blank\n" +
+        "      - text: Link\n" +
+        "      - paragraph: Owned\n" +
+        "    - paragraph: Light\n" +
+        "  ");
+  }
 }

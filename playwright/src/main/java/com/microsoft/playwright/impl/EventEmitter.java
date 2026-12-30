@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 // java: upstream's ChannelOwner and the rest of the client reach the logging helpers through
 // imports; here they stay reachable as inherited statics.
@@ -56,6 +57,11 @@ class EventEmitter extends LoggingSupport {
   }
 
   <T> boolean emit(String type, T arg) {
+    return emitFor(type, omitArgs -> Collections.singletonList(arg));
+  }
+
+  // java: one event argument, rather than an array of arguments.
+  <T> boolean emitFor(String type, Function<Boolean, List<T>> argFor) {
     List<Consumer<?>> handler = events.get(type);
     if (handler == null) {
       return false;
@@ -63,7 +69,10 @@ class EventEmitter extends LoggingSupport {
     // java: the handler is always a list; the listeners are copied, a handler may remove itself.
     List<Consumer<?>> listeners = new ArrayList<>(handler);
     for (Consumer<?> listener : listeners) {
-      callHandler(type, listener, arg);
+      List<T> args = argFor.apply(omitsArgs(listener));
+      if (args != null) {
+        callHandler(type, listener, args.get(0));
+      }
     }
     return true;
   }
@@ -86,15 +95,28 @@ class EventEmitter extends LoggingSupport {
   }
 
   void addListener(String type, Consumer<?> listener) {
-    addListener(type, listener, false);
+    addListener(type, listener, false, false);
   }
 
   void on(String type, Consumer<?> listener) {
-    addListener(type, listener, false);
+    on(type, listener, false);
   }
 
-  private void addListener(String type, Consumer<?> listener, boolean prepend) {
+  // java: ListenerOptions has only omitArgs, represented by a boolean.
+  void on(String type, Consumer<?> listener, boolean omitArgs) {
+    addListener(type, listener, false, omitArgs);
+  }
+
+  @SuppressWarnings("unchecked")
+  private void addListener(String type, Consumer<?> listener, boolean prepend, boolean omitArgs) {
     checkListener(listener);
+    if (omitArgs) {
+      Consumer<?> original = listener;
+      WrapperFunction wrapper = listener instanceof WrapperFunction ? (WrapperFunction) listener :
+          new WrapperFunction(arg -> ((Consumer<Object>) original).accept(arg), listener);
+      wrapper.omitArgs = true;
+      listener = wrapper;
+    }
     // java: the newListener event is not emitted, upstream passes it two arguments and Java listeners take one.
     List<Consumer<?>> existing = events.get(type);
 
@@ -126,7 +148,7 @@ class EventEmitter extends LoggingSupport {
   }
 
   void prependListener(String type, Consumer<?> listener) {
-    addListener(type, listener, true);
+    addListener(type, listener, true, false);
   }
 
   void once(String type, Consumer<?> listener) {
@@ -185,16 +207,20 @@ class EventEmitter extends LoggingSupport {
 
   // java: _removeAllListeners; the Impl suffix avoids the clash with removeAllListeners(type).
   private void removeAllListenersImpl(String type) {
-    // not listening for removeListener, no need to emit
-    // java: the removeListener event is never emitted, so the branch that emits it for every listener is not ported.
+    // java: always use the virtual removeListener path, so subclasses update protocol subscriptions.
     if (type == null) {
+      for (String key : new ArrayList<>(events.keySet())) {
+        if (!"removeListener".equals(key)) {
+          removeAllListenersImpl(key);
+        }
+      }
+      removeAllListenersImpl("removeListener");
       events = new LinkedHashMap<>();
       eventsCount = 0;
-    } else if (events.get(type) != null) {
-      if (--eventsCount == 0) {
-        events = new LinkedHashMap<>();
-      } else {
-        events.remove(type);
+    } else {
+      List<Consumer<?>> listeners = rawListeners(type);
+      for (int i = listeners.size() - 1; i >= 0; i--) {
+        removeListener(type, listeners.get(i));
       }
     }
   }
@@ -232,7 +258,7 @@ class EventEmitter extends LoggingSupport {
 
   // java: the message of the existing Java client, tests match on it; upstream throws a TypeError
   // 'The "listener" argument must be of type Function. Received type ...'.
-  private static void checkListener(Consumer<?> listener) {
+  static void checkListener(Consumer<?> listener) {
     if (listener == null) {
       throw new PlaywrightException("Can't add a null listener");
     }
@@ -280,6 +306,10 @@ class EventEmitter extends LoggingSupport {
     return l instanceof WrapperFunction ? ((WrapperFunction) l).listener : null;
   }
 
+  static boolean omitsArgs(Consumer<?> listener) {
+    return listener instanceof WrapperFunction && ((WrapperFunction) listener).omitArgs;
+  }
+
   // java: helpers with no counterpart in eventEmitter.ts.
   // java: NodeEventEmitter.defaultMaxListeners.
   static final int defaultMaxListeners = 10;
@@ -291,6 +321,7 @@ class EventEmitter extends LoggingSupport {
   private static class WrapperFunction implements Consumer<Object> {
     private final Consumer<Object> handle;
     final Consumer<?> listener;
+    boolean omitArgs;
 
     WrapperFunction(Consumer<Object> handle, Consumer<?> listener) {
       this.handle = handle;

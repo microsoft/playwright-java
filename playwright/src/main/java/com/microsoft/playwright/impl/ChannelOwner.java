@@ -23,9 +23,12 @@ import com.google.gson.JsonObject;
 import com.microsoft.playwright.PlaywrightException;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -76,7 +79,10 @@ public class ChannelOwner extends EventEmitter {
   }
 
   void updateSubscription(String event, boolean enabled) {
-    String protocolEvent = eventToSubscriptionMapping.get(event);
+    sendSubscription(subscriptionFor(event, false), enabled);
+  }
+
+  private void sendSubscription(String protocolEvent, boolean enabled) {
     if (protocolEvent != null) {
       JsonObject params = new JsonObject();
       params.addProperty("event", protocolEvent);
@@ -89,29 +95,56 @@ public class ChannelOwner extends EventEmitter {
     }
   }
 
-  // java: the listener is added first so that a null listener fails before anything is sent.
+  private String subscriptionFor(String event, boolean omitArgs) {
+    String omitted = omitArgs ? eventToSubscriptionMapping.get(event + ":omitArgs") : null;
+    return omitted != null ? omitted : eventToSubscriptionMapping.get(event);
+  }
+
+  private boolean hasSubscribers(String event, String protocolEvent) {
+    return rawListeners(event).stream().anyMatch(listener ->
+        Objects.equals(subscriptionFor(event, omitsArgs(listener)), protocolEvent));
+  }
+
+  private void subscribe(String event, boolean omitArgs) {
+    String protocolEvent = subscriptionFor(event, omitArgs);
+    if (!hasSubscribers(event, protocolEvent)) {
+      sendSubscription(protocolEvent, true);
+    }
+  }
+
+  private void unsubscribe(String event) {
+    for (String protocolEvent : new LinkedHashSet<>(Arrays.asList(subscriptionFor(event, false), subscriptionFor(event, true)))) {
+      if (!hasSubscribers(event, protocolEvent)) {
+        sendSubscription(protocolEvent, false);
+      }
+    }
+  }
+
   @Override
   void on(String event, Consumer<?> listener) {
-    super.on(event, listener);
-    if (listenerCount(event) == 1) {
-      updateSubscription(event, true);
-    }
+    on(event, listener, false);
+  }
+
+  @Override
+  void on(String event, Consumer<?> listener, boolean omitArgs) {
+    // java: reject a null listener before sending a subscription.
+    checkListener(listener);
+    subscribe(event, omitArgs);
+    super.on(event, listener, omitArgs);
   }
 
   @Override
   void addListener(String event, Consumer<?> listener) {
+    checkListener(listener);
+    subscribe(event, false);
     super.addListener(event, listener);
-    if (listenerCount(event) == 1) {
-      updateSubscription(event, true);
-    }
   }
 
   @Override
   void prependListener(String event, Consumer<?> listener) {
+    checkListener(listener);
+    subscribe(event, false);
     super.prependListener(event, listener);
-    if (listenerCount(event) == 1) {
-      updateSubscription(event, true);
-    }
   }
 
   // java: super.off calls removeListener below, which updates the subscription; upstream updates it a second time here.
@@ -122,12 +155,8 @@ public class ChannelOwner extends EventEmitter {
 
   @Override
   void removeListener(String event, Consumer<?> listener) {
-    // java: nothing is sent when there was no listener to remove, upstream sends the disable message anyway.
-    boolean hadListeners = listenerCount(event) > 0;
     super.removeListener(event, listener);
-    if (hadListeners && listenerCount(event) == 0) {
-      updateSubscription(event, false);
-    }
+    unsubscribe(event);
   }
 
   void adopt(ChannelOwner child) {

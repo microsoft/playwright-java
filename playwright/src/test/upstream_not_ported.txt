@@ -47,6 +47,19 @@ page/expect-matcher-result          The matcher result objects of @playwright/te
 page/expect-with-snapshot           toHaveScreenshot() and toMatchSnapshot() are not in the Java API.
 
 # Per test, found while porting.
+AT-021      java: concurrent: page.evaluate in a server route while page.addScriptTag is pending
+AT-024      java: concurrent: page.evaluate in a server route while page.addStyleTag is pending
+BC-091      Reads the Node.js client's context._channel console events.
+BC-092      Reads the Node.js client's context._channel console argument handles.
+CM-021      Counts JSHandle and ElementHandle objects in the Node.js client's connection._objects map.
+CM-023      Counts handles in the Node.js client's connection._objects map.
+CM-024      Counts handles in the Node.js client's connection._objects map.
+CM-026      Uses removeAllListeners and prependListener, which the Java API does not expose, and counts Node.js client handles.
+CM-028      Uses prependListener, which the Java API does not expose.
+FE-193      Mocks performance.now and globalThis.setTimeout in the in-process Node.js server.
+SI-011      Preloads a process.off override in the Node.js run-server and passes private defaultLaunchOptions to connect.
+SI-012      Passes private defaultLaunchOptions to connect and checks the Node.js run-server process exit.
+WM-025      Reads page._channel events and uses once/removeListener, which the Java WebMCP API does not expose.
 # page/page-wait-for-request
 WA-128      tests a RegExp made in another Node.js vm context; Java has no cross-context regular expressions.
 
